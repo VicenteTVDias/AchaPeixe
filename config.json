@@ -1,0 +1,87 @@
+{
+  "settings": {
+    "timezone": "Europe/Lisbon",
+    "forecast_days": 3,
+    "golden_hour_window_minutes": 90
+  },
+  "spots": [
+    {
+      "id": "tejo_cartaxo",
+      "name": "Rio Tejo (Valada / Cartaxo)",
+      "type": "river",
+      "lat": 39.1228,
+      "lon": -8.7457,
+      "species": ["black_bass", "zander", "pike"]
+    },
+    {
+      "id": "barragem_magos",
+      "name": "Barragem de Magos",
+      "type": "reservoir",
+      "lat": 38.9929,
+      "lon": -8.6799,
+      "species": ["black_bass", "zander", "pike"]
+    },
+    {
+      "id": "barragem_montargil",
+      "name": "Barragem de Montargil",
+      "type": "reservoir",
+      "lat": 39.0542,
+      "lon": -8.1767,
+      "species": ["black_bass", "zander", "pike"]
+    }
+  ],
+  "species_profiles": {
+    "black_bass": {
+      "name": "Black Bass (Achigã)",
+      "opt_temp_min": 18,
+      "opt_temp_max": 28,
+      "prefers_low_light": false,
+      "weights": {
+        "temp": 0.40,
+        "pressure": 0.30,
+        "light": 0.15,
+        "wind": 0.15
+      },
+      "legal_note": "Closed season in reservoirs: Mar 16 - May 14. Min size: 20cm."
+    },
+    "zander": {
+      "name": "Zander (Lucioperca)",
+      "opt_temp_min": 10,
+      "opt_temp_max": 22,
+      "prefers_low_light": true,
+      "weights": {
+        "temp": 0.20,
+        "pressure": 0.25,
+        "light": 0.40,
+        "wind": 0.15
+      },
+      "legal_note": "Invasive species: release prohibited."
+    },
+    "pike": {
+      "name": "Pike (Lúcio)",
+      "opt_temp_min": 6,
+      "opt_temp_max": 18,
+      "prefers_low_light": true,
+      "weights": {
+        "temp": 0.30,
+        "pressure": 0.40,
+        "light": 0.15,
+        "wind": 0.15
+      },
+      "legal_note": "Invasive species: release prohibited."
+    },
+    "trout": {
+      "name": "Trout (Truta)",
+      "opt_temp_min": 8,
+      "opt_temp_max": 16,
+      "prefers_low_light": true,
+      "weights": {
+        "temp": 0.45,
+        "pressure": 0.25,
+        "light": 0.20,
+        "wind": 0.10
+      },
+      "legal_note": "Check ICNF seasonal rules for native brown trout."
+    }
+  }
+}

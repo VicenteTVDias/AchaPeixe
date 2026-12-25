@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="description" content="Freshwater predator fishing activity forecast for Portugal — Black Bass, Zander, Pike, and Trout." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AchaPeixe" />
+
+  <title>AchaPeixe — Portugal Predator Fishing Forecast</title>
+
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+
+  <!-- Leaflet.js via CDN -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Full-viewport interactive map -->
+    <div id="map" class="map-canvas" role="region" aria-label="Portugal fishing spots forecast map"></div>
+
+    <!-- Top floating header & species filter bar -->
+    <header class="top-bar" aria-label="Forecast controls">
+      <div class="brand-group">
+        <img src="icon.svg" alt="" class="brand-icon" width="32" height="32" />
+        <div class="brand-text">
+          <h1 class="brand-title">AchaPeixe</h1>
+          <span id="updated-badge" class="updated-badge">Loading forecast…</span>
+        </div>
+      </div>
+
+      <nav class="species-selector" id="species-selector" aria-label="Target predator species">
+        <!-- Populated dynamically from data/forecast.json -->
+      </nav>
+    </header>
+
+    <!-- Bottom-left score legend + quick fit button -->
+    <aside class="map-legend" aria-label="Activity score legend">
+      <div class="legend-items">
+        <span class="legend-item"><i class="dot dot-high"></i>75–100 High</span>
+        <span class="legend-item"><i class="dot dot-mid"></i>50–74 Moderate</span>
+        <span class="legend-item"><i class="dot dot-low"></i>0–49 Low</span>
+      </div>
+      <button id="fit-spots-btn" class="fit-btn" type="button" title="Fit all spots in view">
+        Center Map
+      </button>
+    </aside>
+
+    <!-- Mobile backdrop when drawer is open -->
+    <div id="panel-backdrop" class="panel-backdrop" hidden></div>
+
+    <!-- Side panel (desktop) / bottom drawer (mobile) -->
+    <aside
+      id="detail-panel"
+      class="detail-panel"
+      aria-label="Spot forecast details"
+      aria-hidden="true"
+    >
+      <div class="drawer-handle-wrap" id="drawer-handle" aria-hidden="true">
+        <span class="drawer-handle"></span>
+      </div>
+
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <div class="panel-meta-row">
+            <span id="spot-type-badge" class="type-badge">River</span>
+            <a id="spot-maps-link" class="coords-link" href="#" target="_blank" rel="noopener noreferrer">
+              Directions ↗
+            </a>
+          </div>
+          <h2 id="spot-name" class="spot-name">Select a spot</h2>
+        </div>
+        <button id="close-panel-btn" class="close-btn" type="button" aria-label="Close details panel">
+          ✕
+        </button>
+      </div>
+
+      <div id="panel-body" class="panel-body">
+        <!-- Dynamically rendered on spot selection / species change -->
+      </div>
+    </aside>
+
+    <!-- Loading / error overlay -->
+    <div id="status-banner" class="status-banner" role="status" hidden></div>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="app.js"></script>
+</body>
+</html>

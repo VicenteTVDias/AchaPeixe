@@ -1,0 +1,42 @@
+name: Update Fishing Forecast
+
+on:
+  schedule:
+    # Run every 4 hours (UTC)
+    - cron: "0 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-forecast
+  cancel-in-progress: false
+
+jobs:
+  update-forecast:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate forecast.json
+        run: python scripts/generate_forecast.py
+
+      - name: Commit and push updated forecast
+        run: |
+          if [ -z "$(git status --porcelain data/forecast.json)" ]; then
+            echo "No changes to data/forecast.json"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/forecast.json
+          git commit -m "chore: update forecast data"
+          git push
