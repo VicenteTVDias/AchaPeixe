@@ -30,40 +30,122 @@
     <!-- Full-viewport interactive map -->
     <div id="map" class="map-canvas" role="region" aria-label="Portugal fishing spots forecast map"></div>
 
-    <!-- Top floating header & species filter bar -->
-    <header class="top-bar" aria-label="Forecast controls">
-      <div class="brand-group">
-        <img src="icon.svg" alt="" class="brand-icon" width="32" height="32" />
-        <div class="brand-text">
-          <h1 class="brand-title">AchaPeixe</h1>
-          <span id="updated-badge" class="updated-badge">Loading forecast…</span>
+    <!-- Top floating header: Brand + Species selector + PT/EN toggle -->
+    <header id="top-bar" class="top-bar" aria-label="Forecast controls">
+      <div class="top-bar-head">
+        <div class="brand-group">
+          <img src="icon.svg" alt="" class="brand-icon" width="32" height="32" />
+          <div class="brand-text">
+            <h1 class="brand-title">AchaPeixe</h1>
+            <span id="updated-badge" class="updated-badge">Loading forecast…</span>
+          </div>
+        </div>
+
+        <div class="lang-toggle mobile-lang" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" data-lang="pt">PT</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
         </div>
       </div>
 
       <nav class="species-selector" id="species-selector" aria-label="Target fish species">
         <!-- Populated dynamically from data/forecast.json -->
       </nav>
+
+      <div class="lang-toggle desktop-lang" role="group" aria-label="Language">
+        <button type="button" class="lang-btn" data-lang="pt">PT</button>
+        <button type="button" class="lang-btn" data-lang="en">EN</button>
+      </div>
     </header>
 
-    <!-- Bottom-left score legend + quick fit button -->
-    <aside class="map-legend" aria-label="Activity score legend">
-      <div class="legend-items">
-        <span class="legend-item"><i class="dot dot-high"></i>75–100 High</span>
-        <span class="legend-item"><i class="dot dot-mid"></i>50–74 Moderate</span>
-        <span class="legend-item"><i class="dot dot-low"></i>0–49 Low</span>
+    <!-- Bottom floating Trip Planner dock (Top Spots, Day Tabs, Hour Slider, Filters, Legend) -->
+    <section id="bottom-dock" class="bottom-dock" aria-label="Trip planner controls">
+      <div class="dock-row dock-main-row">
+        <button id="leaderboard-toggle-btn" class="dock-action-btn" type="button" aria-expanded="false">
+          <span aria-hidden="true">🏆</span>
+          <span id="leaderboard-btn-label">Top Spots</span>
+        </button>
+
+        <div id="day-tabs" class="day-tabs" role="tablist" aria-label="Forecast day">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div id="dock-water-filter" class="filter-pills desktop-only" role="group" aria-label="Spot filter">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="dock-right-tools">
+          <div class="legend-compact desktop-only" aria-label="Activity score legend">
+            <span class="legend-item"><i class="dot dot-high"></i>75+</span>
+            <span class="legend-item"><i class="dot dot-mid"></i>50–74</span>
+            <span class="legend-item"><i class="dot dot-low"></i>&lt;50</span>
+          </div>
+          <button id="fit-spots-btn" class="fit-btn" type="button" title="Fit all spots in view">
+            Center
+          </button>
+        </div>
       </div>
-      <button id="fit-spots-btn" class="fit-btn" type="button" title="Fit all spots in view">
-        Center Map
-      </button>
+
+      <div id="hour-scrubber-row" class="dock-row dock-scrubber-row" hidden>
+        <button id="peak-mode-btn" class="peak-toggle-btn" type="button" aria-pressed="true">
+          ★ Best Window
+        </button>
+        <div class="scrubber-wrap">
+          <span id="scrubber-hour-label" class="scrubber-hour-label">12:00</span>
+          <input
+            id="hour-slider"
+            class="hour-slider"
+            type="range"
+            min="0"
+            max="23"
+            step="1"
+            value="12"
+            aria-label="Select forecast hour"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- Left slide-out Top Spots leaderboard panel (desktop) / bottom drawer (mobile) -->
+    <aside
+      id="leaderboard-panel"
+      class="side-panel leaderboard-panel"
+      aria-label="Best spots leaderboard"
+      aria-hidden="true"
+    >
+      <div class="drawer-handle-wrap" id="leaderboard-handle" aria-hidden="true">
+        <span class="drawer-handle"></span>
+      </div>
+
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <div class="panel-meta-row">
+            <span id="leaderboard-subtitle" class="type-badge">Ranking</span>
+          </div>
+          <h2 id="leaderboard-title" class="spot-name">Top Spots</h2>
+        </div>
+        <button id="close-leaderboard-btn" class="close-btn" type="button" aria-label="Close leaderboard">
+          ✕
+        </button>
+      </div>
+
+      <div class="leaderboard-filter-bar">
+        <div id="leaderboard-water-filter" class="filter-pills" role="group" aria-label="Filter spots">
+          <!-- Synced with dock filter -->
+        </div>
+      </div>
+
+      <div id="leaderboard-body" class="panel-body leaderboard-body">
+        <!-- Populated dynamically -->
+      </div>
     </aside>
 
-    <!-- Mobile backdrop when drawer is open -->
+    <!-- Mobile backdrop when a drawer is open -->
     <div id="panel-backdrop" class="panel-backdrop" hidden></div>
 
-    <!-- Side panel (desktop) / bottom drawer (mobile) -->
+    <!-- Right spot detail panel (desktop) / bottom drawer (mobile) -->
     <aside
       id="detail-panel"
-      class="detail-panel"
+      class="side-panel detail-panel"
       aria-label="Spot forecast details"
       aria-hidden="true"
     >
@@ -81,13 +163,18 @@
           </div>
           <h2 id="spot-name" class="spot-name">Select a spot</h2>
         </div>
-        <button id="close-panel-btn" class="close-btn" type="button" aria-label="Close details panel">
-          ✕
-        </button>
+        <div class="panel-header-actions">
+          <button id="fav-spot-btn" class="icon-action-btn" type="button" aria-label="Toggle favorite spot" title="Favorite spot">
+            ☆
+          </button>
+          <button id="close-panel-btn" class="close-btn" type="button" aria-label="Close details panel">
+            ✕
+          </button>
+        </div>
       </div>
 
       <div id="panel-body" class="panel-body">
-        <!-- Dynamically rendered on spot selection / species change -->
+        <!-- Dynamically rendered on spot selection / species / day / hour change -->
       </div>
     </aside>
 

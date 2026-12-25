@@ -1,7 +1,7 @@
 {
   "settings": {
     "timezone": "Europe/Lisbon",
-    "forecast_days": 3,
+    "forecast_days": 5,
     "past_days": 7,
     "golden_hour_window_minutes": 90
   },
@@ -122,6 +122,7 @@
   "species_profiles": {
     "black_bass": {
       "name": "Black Bass (Achigã)",
+      "name_pt": "Achigã",
       "category": "predator",
       "opt_temp_min": 18,
       "opt_temp_max": 28,
@@ -139,12 +140,15 @@
         "end": "05-14",
         "water_types": ["reservoir"],
         "advisory": false,
-        "label": "Closed season in reservoirs (Mar 16 – May 14)"
+        "label": "Closed season in reservoirs (Mar 16 – May 14)",
+        "label_pt": "Período de defeso em albufeiras (16 mar – 14 mai)"
       },
-      "legal_note": "Closed season in reservoirs: Mar 16 - May 14. Min size: 20cm."
+      "legal_note": "Closed season in reservoirs: Mar 16 - May 14. Min size: 20cm.",
+      "legal_note_pt": "Defeso em albufeiras: 16 de março a 14 de maio. Tamanho mínimo: 20 cm."
     },
     "zander": {
       "name": "Zander (Lucioperca)",
+      "name_pt": "Lucioperca",
       "category": "predator",
       "opt_temp_min": 10,
       "opt_temp_max": 22,
@@ -157,10 +161,12 @@
         "rain": 0.10,
         "solunar": 0.12
       },
-      "legal_note": "Invasive species: release prohibited."
+      "legal_note": "Invasive species: release prohibited.",
+      "legal_note_pt": "Espécie invasora: proibida a devolução à água."
     },
     "pike": {
       "name": "Pike (Lúcio)",
+      "name_pt": "Lúcio",
       "category": "predator",
       "opt_temp_min": 6,
       "opt_temp_max": 18,
@@ -173,10 +179,12 @@
         "rain": 0.13,
         "solunar": 0.10
       },
-      "legal_note": "Invasive species: release prohibited."
+      "legal_note": "Invasive species: release prohibited.",
+      "legal_note_pt": "Espécie invasora: proibida a devolução à água."
     },
     "trout": {
       "name": "Trout (Truta)",
+      "name_pt": "Truta",
       "category": "predator",
       "opt_temp_min": 8,
       "opt_temp_max": 16,
@@ -194,12 +202,15 @@
         "end": "02-28",
         "water_types": ["river", "reservoir"],
         "advisory": true,
-        "label": "Typical trout closed season (verify local ICNF rules)"
+        "label": "Typical trout closed season (verify local ICNF rules)",
+        "label_pt": "Período habitual de defeso da truta (confirmar editais ICNF)"
       },
-      "legal_note": "Check ICNF seasonal rules for native brown trout."
+      "legal_note": "Check ICNF seasonal rules for native brown trout.",
+      "legal_note_pt": "Confirme os editais anuais do ICNF para a truta-fário autóctone."
     },
     "carp": {
       "name": "Carp (Carpa)",
+      "name_pt": "Carpa",
       "category": "non_predator",
       "opt_temp_min": 16,
       "opt_temp_max": 26,
@@ -212,10 +223,12 @@
         "rain": 0.11,
         "solunar": 0.10
       },
-      "legal_note": "No min size; open year-round. In rivers (lotic waters), release is prohibited outside authorized concessions."
+      "legal_note": "No min size; open year-round. In rivers (lotic waters), release is prohibited outside authorized concessions.",
+      "legal_note_pt": "Sem tamanho mínimo; aberta todo o ano. Em rios (águas lóticas), proibida a devolução fora de concessões."
     },
     "barbel": {
       "name": "Barbel (Barbo)",
+      "name_pt": "Barbo",
       "category": "non_predator",
       "opt_temp_min": 14,
       "opt_temp_max": 24,
@@ -233,12 +246,15 @@
         "end": "05-31",
         "water_types": ["river", "reservoir"],
         "advisory": true,
-        "label": "Spring spawning period — verify local ICNF closed season"
+        "label": "Spring spawning period — verify local ICNF closed season",
+        "label_pt": "Época de desova na primavera — confirmar defeso local do ICNF"
       },
-      "legal_note": "Native species: check ICNF spring closed season and local min size (typically 20cm). Some southern species require mandatory release."
+      "legal_note": "Native species: check ICNF spring closed season and local min size (typically 20cm). Some southern species require mandatory release.",
+      "legal_note_pt": "Espécie autóctone: confirme o defeso de primavera e o tamanho mínimo local (habitualmente 20 cm). Algumas espécies do sul têm devolução obrigatória."
     },
     "boga": {
       "name": "Iberian Nase (Boga)",
+      "name_pt": "Boga",
       "category": "non_predator",
       "opt_temp_min": 12,
       "opt_temp_max": 22,
@@ -256,12 +272,15 @@
         "end": "05-31",
         "water_types": ["river", "reservoir"],
         "advisory": true,
-        "label": "Spring spawning period — verify local ICNF closed season"
+        "label": "Spring spawning period — verify local ICNF closed season",
+        "label_pt": "Época de desova na primavera — confirmar defeso local do ICNF"
       },
-      "legal_note": "Native species: min size 15cm. Check ICNF spring closed season and local concession rules."
+      "legal_note": "Native species: min size 15cm. Check ICNF spring closed season and local concession rules.",
+      "legal_note_pt": "Espécie autóctone: tamanho mínimo 15 cm. Confirme o defeso de primavera e os editais locais."
     },
     "crucian_carp": {
       "name": "Crucian Carp (Pimpão)",
+      "name_pt": "Pimpão",
       "category": "non_predator",
       "opt_temp_min": 14,
       "opt_temp_max": 26,
@@ -274,7 +293,8 @@
         "rain": 0.12,
         "solunar": 0.08
       },
-      "legal_note": "No min size. In rivers (lotic waters), release is prohibited outside authorized concessions."
+      "legal_note": "No min size. In rivers (lotic waters), release is prohibited outside authorized concessions.",
+      "legal_note_pt": "Sem tamanho mínimo. Em rios (águas lóticas), proibida a devolução fora de concessões."
     }
   }
 }
