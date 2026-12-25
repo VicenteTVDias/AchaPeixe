@@ -1,21 +1,28 @@
-name: Update Fishing Forecast
+name: Build & Deploy AchaPeixe
 
 on:
+  push:
+    branches: ["main"]
   schedule:
-    # Run every 4 hours (UTC)
+    # Refresh forecast data and redeploy every 4 hours (UTC)
     - cron: "0 */4 * * *"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
-  group: update-forecast
+  group: pages
   cancel-in-progress: false
 
 jobs:
-  update-forecast:
+  deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Checkout repository
@@ -26,17 +33,23 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Generate forecast.json
+      - name: Generate fresh forecast.json
         run: python scripts/generate_forecast.py
 
-      - name: Commit and push updated forecast
+      - name: Assemble static site in _site
         run: |
-          if [ -z "$(git status --porcelain data/forecast.json)" ]; then
-            echo "No changes to data/forecast.json"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/forecast.json
-          git commit -m "chore: update forecast data"
-          git push
+          mkdir -p _site/data
+          cp index.html style.css app.js manifest.json icon.svg _site/
+          cp data/forecast.json _site/data/forecast.json
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
