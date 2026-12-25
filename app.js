@@ -1,7 +1,7 @@
 (() => {
   const FORECAST_URL = "data/forecast.json";
-  const DEFAULT_CENTER = [39.12, -8.62];
-  const DEFAULT_ZOOM = 9;
+  const DEFAULT_CENTER = [39.65, -8.15];
+  const DEFAULT_ZOOM = 7;
   const STORAGE_LANG_KEY = "achapeixe_lang";
   const STORAGE_FAVS_KEY = "achapeixe_favorites";
 
@@ -629,6 +629,13 @@
     state.map.on("click", () => {
       if (state.selectedSpotId) closeDetailPanel();
     });
+
+    const syncZoomClass = () => {
+      const container = state.map.getContainer();
+      container.classList.toggle("map-zoom-far", state.map.getZoom() <= 8);
+    };
+    state.map.on("zoomend", syncZoomClass);
+    syncZoomClass();
   }
 
   function rebuildLayerControl() {

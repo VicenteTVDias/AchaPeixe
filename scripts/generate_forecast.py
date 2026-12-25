@@ -24,8 +24,9 @@ CONFIG_PATH = ROOT_DIR / "config.json"
 OUTPUT_PATH = ROOT_DIR / "data" / "forecast.json"
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
-REQUEST_TIMEOUT_SECONDS = 15
+REQUEST_TIMEOUT_SECONDS = 25
 MAX_RETRIES = 3
+BATCH_SIZE = 10
 
 BREAKDOWN_KEYS = ["temp", "pressure", "light", "wind", "rain", "solunar"]
 COMPASS_POINTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
@@ -35,18 +36,19 @@ SYNODIC_MONTH = 29.530588853
 NEW_MOON_JD = 2451550.259722
 
 
-def fetch_weather(
-    lat: float,
-    lon: float,
+def fetch_weather_batch(
+    spots_batch: list[dict[str, Any]],
     tz_name: str,
     past_days: int,
     forecast_days: int,
-) -> dict[str, Any]:
-    """Fetch hourly weather and daily sunrise/sunset from Open-Meteo."""
+) -> list[dict[str, Any]]:
+    """Fetch hourly weather & daily sunrise/sunset for a batch of spots in one call."""
+    lats = ",".join(str(s["lat"]) for s in spots_batch)
+    lons = ",".join(str(s["lon"]) for s in spots_batch)
     params = urllib.parse.urlencode(
         {
-            "latitude": lat,
-            "longitude": lon,
+            "latitude": lats,
+            "longitude": lons,
             "hourly": (
                 "temperature_2m,pressure_msl,cloud_cover,"
                 "wind_speed_10m,wind_direction_10m,precipitation"
@@ -60,21 +62,22 @@ def fetch_weather(
     url = f"{OPEN_METEO_URL}?{params}"
     request = urllib.request.Request(
         url,
-        headers={"User-Agent": "AchaPeixe/2.0 (freshwater fishing forecast)"},
+        headers={"User-Agent": "AchaPeixe/2.1 (freshwater fishing forecast)"},
     )
 
     last_error: Exception | None = None
     for attempt in range(1, MAX_RETRIES + 1):
         try:
             with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as resp:
-                return json.loads(resp.read().decode("utf-8"))
+                data = json.loads(resp.read().decode("utf-8"))
+                return data if isinstance(data, list) else [data]
         except (urllib.error.URLError, TimeoutError) as exc:
             last_error = exc
             if attempt < MAX_RETRIES:
-                time.sleep(1.5 * attempt)
+                time.sleep(2.0 * attempt)
 
     raise RuntimeError(
-        f"Failed to fetch Open-Meteo data after {MAX_RETRIES} attempts: {last_error}"
+        f"Failed to fetch Open-Meteo batch after {MAX_RETRIES} attempts: {last_error}"
     )
 
 
@@ -644,25 +647,31 @@ def generate_forecast(
     golden_window_minutes = int(settings.get("golden_hour_window_minutes", 90))
     species_profiles = config["species_profiles"]
 
+    spots = config["spots"]
     spot_forecasts: list[dict[str, Any]] = []
-    for spot in config["spots"]:
-        print(f"Fetching weather for {spot['name']} ({spot['lat']}, {spot['lon']})...")
-        weather = fetch_weather(
-            lat=spot["lat"],
-            lon=spot["lon"],
+    total_batches = (len(spots) + BATCH_SIZE - 1) // BATCH_SIZE
+
+    for batch_idx, start in enumerate(range(0, len(spots), BATCH_SIZE), start=1):
+        batch = spots[start : start + BATCH_SIZE]
+        print(f"Fetching batch {batch_idx}/{total_batches} ({len(batch)} spots)...")
+        weather_list = fetch_weather_batch(
+            spots_batch=batch,
             tz_name=tz_name,
             past_days=past_days,
             forecast_days=forecast_days,
         )
-        spot_forecasts.append(
-            build_spot_forecast(
-                spot=spot,
-                weather=weather,
-                species_profiles=species_profiles,
-                past_days=past_days,
-                golden_window_minutes=golden_window_minutes,
+        for spot, weather in zip(batch, weather_list):
+            spot_forecasts.append(
+                build_spot_forecast(
+                    spot=spot,
+                    weather=weather,
+                    species_profiles=species_profiles,
+                    past_days=past_days,
+                    golden_window_minutes=golden_window_minutes,
+                )
             )
-        )
+        if batch_idx < total_batches:
+            time.sleep(0.4)
 
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),

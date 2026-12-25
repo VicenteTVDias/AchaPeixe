@@ -12,79 +12,135 @@
       "type": "river",
       "lat": 39.1228,
       "lon": -8.7457,
-      "species": [
-        "black_bass",
-        "zander",
-        "pike",
-        "carp",
-        "barbel",
-        "boga",
-        "crucian_carp"
-      ]
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
     },
     {
-      "id": "barragem_magos",
-      "name": "Barragem de Magos",
-      "type": "reservoir",
-      "lat": 38.9929,
-      "lon": -8.6799,
-      "species": [
-        "black_bass",
-        "zander",
-        "pike",
-        "carp",
-        "barbel",
-        "boga",
-        "crucian_carp"
-      ]
+      "id": "tejo_rodao",
+      "name": "Rio Tejo (Vila Velha de Ródão)",
+      "type": "river",
+      "lat": 39.6545,
+      "lon": -7.6723,
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
     },
     {
-      "id": "barragem_montargil",
-      "name": "Barragem de Montargil",
-      "type": "reservoir",
-      "lat": 39.0542,
-      "lon": -8.1767,
-      "species": [
-        "black_bass",
-        "zander",
-        "pike",
-        "carp",
-        "barbel",
-        "boga",
-        "crucian_carp"
-      ]
+      "id": "minho_cerveira",
+      "name": "Rio Minho (Vila Nova de Cerveira)",
+      "type": "river",
+      "lat": 41.9401,
+      "lon": -8.7444,
+      "species": ["trout", "black_bass", "carp", "barbel", "boga"]
     },
     {
-      "id": "barragem_coruche",
-      "name": "Barragem de Coruche (Monte da Barca)",
-      "type": "reservoir",
-      "lat": 38.8797,
-      "lon": -8.4671,
-      "species": [
-        "black_bass",
-        "zander",
-        "pike",
-        "carp",
-        "barbel",
-        "boga",
-        "crucian_carp"
-      ]
+      "id": "minho_melgaco",
+      "name": "Rio Minho (Melgaço)",
+      "type": "river",
+      "lat": 42.1144,
+      "lon": -8.2580,
+      "species": ["trout", "barbel", "boga"]
     },
     {
-      "id": "barragem_sao_domingos",
-      "name": "Barragem de São Domingos (Peniche)",
-      "type": "reservoir",
-      "lat": 39.3343,
-      "lon": -9.3177,
-      "species": [
-        "black_bass",
-        "zander",
-        "pike",
-        "carp",
-        "barbel",
-        "boga",
-        "crucian_carp"
-      ]
+      "id": "lima_ponte_lima",
+      "name": "Rio Lima (Ponte de Lima)",
+      "type": "river",
+      "lat": 41.7671,
+      "lon": -8.5833,
+      "species": ["trout", "black_bass", "carp", "barbel", "boga"]
+    },
+    {
+      "id": "lima_ponte_barca",
+      "name": "Rio Lima (Ponte da Barca)",
+      "type": "river",
+      "lat": 41.8079,
+      "lon": -8.4195,
+      "species": ["trout", "barbel", "boga"]
+    },
+    {
+      "id": "cavado_barcelos",
+      "name": "Rio Cávado (Barcelos)",
+      "type": "river",
+      "lat": 41.5388,
+      "lon": -8.6151,
+      "species": ["trout", "black_bass", "carp", "barbel", "boga"]
+    },
+    {
+      "id": "cavado_amares",
+      "name": "Rio Cávado (Amares / Gerês)",
+      "type": "river",
+      "lat": 41.6333,
+      "lon": -8.3500,
+      "species": ["trout", "barbel", "boga"]
+    },
+    {
+      "id": "douro_crestuma",
+      "name": "Rio Douro (Crestuma)",
+      "type": "river",
+      "lat": 41.0624,
+      "lon": -8.5007,
+      "species": ["black_bass", "zander", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "douro_regua",
+      "name": "Rio Douro (Peso da Régua)",
+      "type": "river",
+      "lat": 41.1649,
+      "lon": -7.7870,
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "vouga_agueda",
+      "name": "Rio Vouga (Águeda)",
+      "type": "river",
+      "lat": 40.5772,
+      "lon": -8.4444,
+      "species": ["trout", "black_bass", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "vouga_spsul",
+      "name": "Rio Vouga (São Pedro do Sul)",
+      "type": "river",
+      "lat": 40.7500,
+      "lon": -8.0670,
+      "species": ["trout", "barbel", "boga"]
+    },
+    {
+      "id": "mondego_coimbra",
+      "name": "Rio Mondego (Coimbra)",
+      "type": "river",
+      "lat": 40.2028,
+      "lon": -8.4139,
+      "species": ["black_bass", "zander", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "mondego_celorico",
+      "name": "Rio Mondego (Celorico da Beira)",
+      "type": "river",
+      "lat": 40.6359,
+      "lon": -7.3932,
+      "species": ["trout", "barbel", "boga"]
+    },
+    {
+      "id": "zezere_constancia",
+      "name": "Rio Zêzere (Constância)",
+      "type": "river",
+      "lat": 39.4781,
+      "lon": -8.3372,
+      "species": ["black_bass", "zander", "pike", "trout", "carp", "barbel", "boga"]
+    },
+    {
+      "id": "zezere_manteigas",
+      "name": "Rio Zêzere (Manteigas)",
+      "type": "river",
+      "lat": 40.4000,
+      "lon": -7.5330,
+      "species": ["trout", "barbel", "boga"]
+    },
+    {
+      "id": "sorraia_benavente",
+      "name": "Rio Sorraia (Benavente)",
+      "type": "river",
+      "lat": 38.9817,
+      "lon": -8.8096,
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
     },
     {
       "id": "rio_sorraia_coruche",
@@ -92,15 +148,143 @@
       "type": "river",
       "lat": 38.9575,
       "lon": -8.5217,
-      "species": [
-        "black_bass",
-        "zander",
-        "pike",
-        "carp",
-        "barbel",
-        "boga",
-        "crucian_carp"
-      ]
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "sado_alcacer",
+      "name": "Rio Sado (Alcácer do Sal)",
+      "type": "river",
+      "lat": 38.3733,
+      "lon": -8.5144,
+      "species": ["black_bass", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "sado_alvalade",
+      "name": "Rio Sado (Alvalade do Sado)",
+      "type": "river",
+      "lat": 37.9331,
+      "lon": -8.3917,
+      "species": ["black_bass", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "guadiana_mertola",
+      "name": "Rio Guadiana (Mértola)",
+      "type": "river",
+      "lat": 37.6403,
+      "lon": -7.6611,
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "guadiana_juromenha",
+      "name": "Rio Guadiana (Juromenha)",
+      "type": "river",
+      "lat": 38.7411,
+      "lon": -7.2397,
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "barragem_alto_lindoso",
+      "name": "Barragem do Alto Lindoso (Gerês)",
+      "type": "reservoir",
+      "lat": 41.8720,
+      "lon": -8.2025,
+      "species": ["trout", "black_bass", "carp", "barbel", "boga"]
+    },
+    {
+      "id": "barragem_canicada",
+      "name": "Barragem da Caniçada (Gerês)",
+      "type": "reservoir",
+      "lat": 41.6530,
+      "lon": -8.2310,
+      "species": ["trout", "black_bass", "carp", "barbel", "boga"]
+    },
+    {
+      "id": "barragem_azibo",
+      "name": "Barragem do Azibo (Macedo de Cavaleiros)",
+      "type": "reservoir",
+      "lat": 41.5570,
+      "lon": -6.8900,
+      "species": ["trout", "black_bass", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "lagoa_comprida",
+      "name": "Lagoa Comprida (Serra da Estrela)",
+      "type": "reservoir",
+      "lat": 40.3630,
+      "lon": -7.6500,
+      "species": ["trout"]
+    },
+    {
+      "id": "barragem_aguieira",
+      "name": "Barragem da Aguieira",
+      "type": "reservoir",
+      "lat": 40.3402,
+      "lon": -8.1970,
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "barragem_cabril",
+      "name": "Barragem do Cabril",
+      "type": "reservoir",
+      "lat": 39.9173,
+      "lon": -8.1324,
+      "species": ["black_bass", "zander", "trout", "carp", "barbel", "boga"]
+    },
+    {
+      "id": "barragem_castelo_bode",
+      "name": "Barragem de Castelo de Bode",
+      "type": "reservoir",
+      "lat": 39.5428,
+      "lon": -8.3197,
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "barragem_povoa_meadas",
+      "name": "Barragem da Póvoa e Meadas",
+      "type": "reservoir",
+      "lat": 39.4780,
+      "lon": -7.5530,
+      "species": ["black_bass", "pike", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "barragem_sao_domingos",
+      "name": "Barragem de São Domingos (Peniche)",
+      "type": "reservoir",
+      "lat": 39.3343,
+      "lon": -9.3177,
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "barragem_montargil",
+      "name": "Barragem de Montargil",
+      "type": "reservoir",
+      "lat": 39.0542,
+      "lon": -8.1767,
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "barragem_maranhao",
+      "name": "Barragem do Maranhão (Avis)",
+      "type": "reservoir",
+      "lat": 39.0150,
+      "lon": -7.9760,
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "barragem_caia",
+      "name": "Barragem do Caia (Elvas)",
+      "type": "reservoir",
+      "lat": 38.9990,
+      "lon": -7.1450,
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "barragem_magos",
+      "name": "Barragem de Magos",
+      "type": "reservoir",
+      "lat": 38.9929,
+      "lon": -8.6799,
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
     },
     {
       "id": "acude_agolada",
@@ -108,15 +292,39 @@
       "type": "reservoir",
       "lat": 38.9658,
       "lon": -8.5592,
-      "species": [
-        "black_bass",
-        "zander",
-        "pike",
-        "carp",
-        "barbel",
-        "boga",
-        "crucian_carp"
-      ]
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "barragem_coruche",
+      "name": "Barragem de Coruche (Monte da Barca)",
+      "type": "reservoir",
+      "lat": 38.8797,
+      "lon": -8.4671,
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "barragem_alqueva",
+      "name": "Barragem de Alqueva",
+      "type": "reservoir",
+      "lat": 38.1975,
+      "lon": -7.4964,
+      "species": ["black_bass", "zander", "pike", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "barragem_santa_clara",
+      "name": "Barragem de Santa Clara (Odemira)",
+      "type": "reservoir",
+      "lat": 37.5130,
+      "lon": -8.4420,
+      "species": ["black_bass", "carp", "barbel", "boga", "crucian_carp"]
+    },
+    {
+      "id": "barragem_odeleite",
+      "name": "Barragem de Odeleite (Algarve)",
+      "type": "reservoir",
+      "lat": 37.3270,
+      "lon": -7.4850,
+      "species": ["black_bass", "carp", "barbel", "boga", "crucian_carp"]
     }
   ],
   "species_profiles": {

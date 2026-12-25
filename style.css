@@ -635,6 +635,28 @@ body {
   white-space: nowrap;
   box-shadow: 0 3px 10px rgba(2, 6, 23, 0.45);
   pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+/* Compact uncluttered markers when zoomed out over all of Portugal */
+.map-zoom-far .spot-badge {
+  width: 34px;
+  height: 34px;
+  font-size: 0.8rem;
+  border-width: 2px;
+}
+
+.map-zoom-far .spot-badge-sub {
+  font-size: 0.48rem;
+}
+
+.map-zoom-far .spot-label {
+  opacity: 0;
+}
+
+.map-zoom-far .spot-pin:hover .spot-label,
+.map-zoom-far .spot-pin.selected .spot-label {
+  opacity: 1;
 }
 
 /* ---------- Side Panels (Strictly Below Top Bar on Desktop!) ---------- */
