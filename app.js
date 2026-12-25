@@ -5,23 +5,6 @@
   const STORAGE_LANG_KEY = "achapeixe_lang";
   const STORAGE_FAVS_KEY = "achapeixe_favorites";
 
-  // Flagship spots prioritized as regional anchors when zoomed out
-  const FLAGSHIP_SPOTS = new Set([
-    "minho_cerveira",
-    "barragem_alto_lindoso",
-    "douro_regua",
-    "barragem_azibo",
-    "tejo_cartaxo",
-    "barragem_castelo_bode",
-    "barragem_aguieira",
-    "lagoa_comprida",
-    "barragem_sao_domingos",
-    "barragem_montargil",
-    "barragem_alqueva",
-    "barragem_santa_clara",
-    "barragem_odeleite",
-  ]);
-
   /* -------------------- i18n Dictionary (EN / PT) -------------------- */
 
   const I18N = {
@@ -124,7 +107,10 @@
       lbEmptyFilter: "No spots match this filter.",
       mapStandard: "Standard Map (OSM)",
       mapSatellite: "Satellite (Esri)",
-      zoomHint: (shown, total) => `Showing ${shown} of ${total} spots · Zoom in to see all`,
+      clusterTooltip: (count, best) =>
+        best !== null
+          ? `${count} spots · Best score: ${best} (click to zoom)`
+          : `${count} spots (click to zoom)`,
       moonPhases: {
         "New Moon": "New Moon",
         "Waxing Crescent": "Waxing Crescent",
@@ -235,7 +221,10 @@
       lbEmptyFilter: "Nenhum local corresponde a este filtro.",
       mapStandard: "Mapa Padrão (OSM)",
       mapSatellite: "Satélite (Esri)",
-      zoomHint: (shown, total) => `A mostrar ${shown} de ${total} locais · Aproxime para ver todos`,
+      clusterTooltip: (count, best) =>
+        best !== null
+          ? `${count} locais · Melhor score: ${best} (clique para aproximar)`
+          : `${count} locais (clique para aproximar)`,
       moonPhases: {
         "New Moon": "Lua Nova",
         "Waxing Crescent": "Lua Crescente",
@@ -290,6 +279,7 @@
     waterFilter: "all", // "all" | "river" | "reservoir" | "favorites"
     leaderboardOpen: false,
     map: null,
+    clusterGroup: null,
     layerControl: null,
     osmLayer: null,
     satelliteLayer: null,
@@ -329,7 +319,6 @@
     spotName: document.getElementById("spot-name"),
     panelBody: document.getElementById("panel-body"),
     statusBanner: document.getElementById("status-banner"),
-    zoomHintPill: document.getElementById("zoom-hint-pill"),
   };
 
   const t = () => I18N[state.lang] || I18N.en;
@@ -619,94 +608,27 @@
 
   /* -------------------- Map Setup -------------------- */
 
-  function getRegionKey(lat) {
-    if (lat >= 40.7) return "north";
-    if (lat >= 38.65) return "center";
-    return "south";
-  }
-
-  function selectVisibleSpotsForZoom(filteredSpots) {
-    const zoom = state.map ? state.map.getZoom() : DEFAULT_ZOOM;
-    // Zoomed in locally: show every single spot
-    if (zoom >= 9 || filteredSpots.length <= 9) {
-      return new Set(filteredSpots.map((s) => s.id));
-    }
-
-    const visibleIds = new Set();
-    const placedPoints = [];
-
-    const tryPlace = (spot, minDistPx, force = false) => {
-      const pt = state.map.latLngToContainerPoint([spot.lat, spot.lon]);
-      if (!force) {
-        for (const existing of placedPoints) {
-          if (pt.distanceTo(existing) < minDistPx) return false;
-        }
-      }
-      visibleIds.add(spot.id);
-      placedPoints.push(pt);
-      return true;
-    };
-
-    const scoreMap = new Map();
-    filteredSpots.forEach((spot) => {
-      scoreMap.set(spot.id, getActiveHourForSpot(spot, state.selectedSpecies).score);
-    });
-
-    const sortCandidates = (list) =>
-      [...list].sort((a, b) => {
-        const aHas = scoreMap.get(a.id) !== null ? 1 : 0;
-        const bHas = scoreMap.get(b.id) !== null ? 1 : 0;
-        if (bHas !== aHas) return bHas - aHas;
-
-        const aRank = (scoreMap.get(a.id) ?? 0) + (FLAGSHIP_SPOTS.has(a.id) ? 8 : 0);
-        const bRank = (scoreMap.get(b.id) ?? 0) + (FLAGSHIP_SPOTS.has(b.id) ? 8 : 0);
-        return bRank - aRank;
-      });
-
-    // Always show selected spot & favorites first
-    filteredSpots.forEach((spot) => {
-      if (spot.id === state.selectedSpotId || state.favorites.has(spot.id)) {
-        tryPlace(spot, 0, true);
+  function createClusterIcon(cluster) {
+    const count = cluster.getChildCount();
+    const children = cluster.getAllChildMarkers();
+    let bestScore = null;
+    children.forEach((m) => {
+      const s = m.options.spotScore;
+      if (s !== null && s !== undefined && (bestScore === null || s > bestScore)) {
+        bestScore = s;
       }
     });
 
-    if (zoom <= 7) {
-      // Whole Portugal overview: show 2-3 key spots per region (North / Center / South)
-      const regions = { north: [], center: [], south: [] };
-      filteredSpots.forEach((spot) => {
-        if (!visibleIds.has(spot.id)) {
-          regions[getRegionKey(spot.lat)].push(spot);
-        }
-      });
+    // Proportional diameter based on spot count (46px .. 84px)
+    const size = Math.min(84, Math.max(46, Math.round(38 + Math.sqrt(count) * 10)));
+    const fontSize = Math.min(20, Math.max(14, Math.round(size * 0.3)));
+    const tooltip = t().clusterTooltip(count, bestScore);
 
-      const MAX_PER_REGION = 3;
-      const MIN_DIST_PX = 58;
-
-      Object.keys(regions).forEach((reg) => {
-        let countInRegion = filteredSpots.filter(
-          (s) => visibleIds.has(s.id) && getRegionKey(s.lat) === reg
-        ).length;
-
-        const ordered = sortCandidates(regions[reg]);
-        for (const spot of ordered) {
-          if (countInRegion >= MAX_PER_REGION) break;
-          if (tryPlace(spot, MIN_DIST_PX, false)) {
-            countInRegion += 1;
-          }
-        }
-      });
-    } else {
-      // Mid zoom (z === 8): smoothly reveal more spots across each region without overlap
-      const MIN_DIST_PX = 52;
-      const ordered = sortCandidates(
-        filteredSpots.filter((s) => !visibleIds.has(s.id))
-      );
-      for (const spot of ordered) {
-        tryPlace(spot, MIN_DIST_PX, false);
-      }
-    }
-
-    return visibleIds;
+    return L.divIcon({
+      className: "spot-cluster-icon",
+      iconSize: L.point(size, size),
+      html: `<div class="spot-cluster-bubble" style="font-size:${fontSize}px" title="${escapeHtml(tooltip)}">${count}</div>`,
+    });
   }
 
   function initMap() {
@@ -736,21 +658,26 @@
     L.control.zoom({ position: "bottomright" }).addTo(state.map);
     rebuildLayerControl();
 
+    state.clusterGroup = L.markerClusterGroup({
+      showCoverageOnHover: false,
+      zoomToBoundsOnClick: true,
+      spiderfyOnMaxZoom: true,
+      animate: true,
+      animateAddingMarkers: false,
+      disableClusteringAtZoom: 10,
+      maxClusterRadius: (zoom) => {
+        if (zoom <= 6) return 110;
+        if (zoom === 7) return 85;
+        if (zoom === 8) return 60;
+        return 42;
+      },
+      iconCreateFunction: createClusterIcon,
+    });
+    state.map.addLayer(state.clusterGroup);
+
     state.map.on("click", () => {
       if (state.selectedSpotId) closeDetailPanel();
     });
-
-    const syncZoomClass = () => {
-      const container = state.map.getContainer();
-      const z = state.map.getZoom();
-      container.classList.toggle("map-zoom-far", z <= 7);
-      container.classList.toggle("map-zoom-mid", z === 8);
-      if (state.forecast) {
-        renderMarkers();
-      }
-    };
-    state.map.on("zoomend", syncZoomClass);
-    syncZoomClass();
   }
 
   function rebuildLayerControl() {
@@ -792,20 +719,15 @@
   }
 
   function renderMarkers() {
-    if (!state.forecast) return;
+    if (!state.forecast || !state.clusterGroup) return;
     const spots = state.forecast.spots || [];
     const latLngs = spots.map((s) => [s.lat, s.lon]);
 
-    if (latLngs.length > 0 && !state.spotsBounds) {
-      state.spotsBounds = L.latLngBounds(latLngs);
-      fitAllSpots();
-    }
-
     const filteredSpots = spots.filter(spotMatchesFilter);
-    const zoomVisibleIds = selectVisibleSpotsForZoom(filteredSpots);
+    const filteredIds = new Set(filteredSpots.map((s) => s.id));
 
     spots.forEach((spot) => {
-      const visible = zoomVisibleIds.has(spot.id);
+      const visible = filteredIds.has(spot.id);
       const { score, badgeSub } = getActiveHourForSpot(spot, state.selectedSpecies);
       const isSelected = spot.id === state.selectedSpotId;
       const isFav = state.favorites.has(spot.id);
@@ -815,6 +737,7 @@
       if (!marker) {
         marker = L.marker([spot.lat, spot.lon], {
           icon,
+          spotScore: score,
           zIndexOffset: isSelected ? 500 : score !== null ? score : 0,
         });
         marker.on("click", (e) => {
@@ -823,29 +746,24 @@
         });
         state.markersById.set(spot.id, marker);
       } else {
+        marker.options.spotScore = score;
         marker.setIcon(icon);
         marker.setZIndexOffset(isSelected ? 500 : score !== null ? score : 0);
       }
 
-      if (visible) {
-        if (!state.map.hasLayer(marker)) marker.addTo(state.map);
-      } else if (state.map.hasLayer(marker)) {
-        state.map.removeLayer(marker);
+      const inCluster = state.clusterGroup.hasLayer(marker);
+      if (visible && !inCluster) {
+        state.clusterGroup.addLayer(marker);
+      } else if (!visible && inCluster) {
+        state.clusterGroup.removeLayer(marker);
       }
     });
 
-    // Update zoom hint pill when spots are summarized
-    if (els.zoomHintPill) {
-      const hiddenCount = filteredSpots.length - zoomVisibleIds.size;
-      if (hiddenCount > 0) {
-        els.zoomHintPill.textContent = t().zoomHint(
-          zoomVisibleIds.size,
-          filteredSpots.length
-        );
-        els.zoomHintPill.hidden = false;
-      } else {
-        els.zoomHintPill.hidden = true;
-      }
+    state.clusterGroup.refreshClusters();
+
+    if (latLngs.length > 0 && !state.spotsBounds) {
+      state.spotsBounds = L.latLngBounds(latLngs);
+      fitAllSpots();
     }
   }
 
@@ -1230,15 +1148,24 @@
     if (state.leaderboardOpen) renderLeaderboard();
 
     const spot = state.forecast.spots.find((s) => s.id === spotId);
+    const marker = state.markersById.get(spotId);
     if (spot) {
-      const isMobile = window.innerWidth <= 768;
-      const zoom = Math.max(state.map.getZoom(), 10);
-      const targetPoint = state.map.project([spot.lat, spot.lon], zoom);
-      const offsetPoint = isMobile
-        ? targetPoint.add([0, 120])
-        : targetPoint.add([160, 0]);
-      const targetLatLng = state.map.unproject(offsetPoint, zoom);
-      state.map.setView(targetLatLng, zoom, { animate: true, duration: 0.35 });
+      const panWithOffset = () => {
+        const isMobile = window.innerWidth <= 768;
+        const zoom = Math.max(state.map.getZoom(), 10);
+        const targetPoint = state.map.project([spot.lat, spot.lon], zoom);
+        const offsetPoint = isMobile
+          ? targetPoint.add([0, 120])
+          : targetPoint.add([160, 0]);
+        const targetLatLng = state.map.unproject(offsetPoint, zoom);
+        state.map.setView(targetLatLng, zoom, { animate: true, duration: 0.35 });
+      };
+
+      if (marker && state.clusterGroup?.hasLayer(marker) && state.map.getZoom() < 10) {
+        state.clusterGroup.zoomToShowLayer(marker, panWithOffset);
+      } else {
+        panWithOffset();
+      }
     }
   }
 
@@ -1666,9 +1593,6 @@
     });
 
     els.fitSpotsBtn.addEventListener("click", fitAllSpots);
-    if (els.zoomHintPill) {
-      els.zoomHintPill.addEventListener("click", () => state.map.zoomIn(2));
-    }
     els.closePanelBtn.addEventListener("click", closeDetailPanel);
     els.drawerHandle.addEventListener("click", closeDetailPanel);
     els.leaderboardToggleBtn.addEventListener("click", () => toggleLeaderboard());
