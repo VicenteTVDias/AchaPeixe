@@ -92,19 +92,135 @@
     return "Slow Conditions";
   }
 
-  function formatPressureTrend(diff) {
-    const sign = diff > 0 ? "+" : "";
-    const formatted = `${sign}${diff.toFixed(1)} hPa / 3h`;
-    if (diff >= -3.0 && diff <= -0.5) {
+  function formatPressureTrend(diff3h, diff12h) {
+    const sign3 = diff3h > 0 ? "+" : "";
+    const detail12 =
+      diff12h !== undefined && diff12h !== null
+        ? ` · ${diff12h > 0 ? "+" : ""}${diff12h.toFixed(1)} / 12h`
+        : "";
+    const formatted = `${sign3}${diff3h.toFixed(1)} / 3h${detail12}`;
+    if (diff3h >= -3.5 && diff3h <= -0.5) {
       return { text: `Falling (${formatted})`, cls: "trend-ideal" };
     }
-    if (diff > -0.5 && diff <= 0.5) {
+    if (diff3h > -0.5 && diff3h <= 0.5) {
+      if (diff12h >= 3.0) {
+        return { text: `Post-front (${formatted})`, cls: "trend-rising" };
+      }
       return { text: `Stable (${formatted})`, cls: "trend-stable" };
     }
-    if (diff < -3.0) {
-      return { text: `Fast drop (${formatted})`, cls: "trend-stable" };
+    if (diff3h < -3.5) {
+      return { text: `Storm drop (${formatted})`, cls: "trend-stable" };
     }
     return { text: `Rising (${formatted})`, cls: "trend-rising" };
+  }
+
+  function formatRainStatus(precipMm, rain48hMm, waterType) {
+    if (waterType === "river" && rain48hMm >= 30) {
+      return { text: `Muddy river (${rain48hMm.toFixed(1)}mm / 48h)`, cls: "trend-rising" };
+    }
+    if (waterType === "river" && rain48hMm >= 15) {
+      return { text: `Stained flow (${rain48hMm.toFixed(1)}mm / 48h)`, cls: "trend-stable" };
+    }
+    if (precipMm >= 0.1 && precipMm <= 2.0) {
+      return { text: `Light drizzle · ${rain48hMm.toFixed(1)}mm / 48h`, cls: "trend-ideal" };
+    }
+    if (precipMm > 5.0) {
+      return { text: `Heavy rain · ${rain48hMm.toFixed(1)}mm / 48h`, cls: "trend-rising" };
+    }
+    return { text: `48h total: ${rain48hMm.toFixed(1)} mm`, cls: "trend-stable" };
+  }
+
+  function formatCompactHours(hoursList) {
+    if (!hoursList || hoursList.length === 0) return "None today";
+    // Collapse consecutive hours into ranges like 05:00-06:00
+    const parsed = hoursList.map((h) => parseInt(h.slice(0, 2), 10));
+    const ranges = [];
+    let start = parsed[0];
+    let prev = parsed[0];
+    for (let i = 1; i < parsed.length; i++) {
+      if (parsed[i] === prev + 1) {
+        prev = parsed[i];
+      } else {
+        ranges.push(
+          start === prev
+            ? `${String(start).padStart(2, "0")}:00`
+            : `${String(start).padStart(2, "0")}–${String(prev + 1).padStart(2, "0")}h`
+        );
+        start = parsed[i];
+        prev = parsed[i];
+      }
+    }
+    ranges.push(
+      start === prev
+        ? `${String(start).padStart(2, "0")}:00`
+        : `${String(start).padStart(2, "0")}–${String(prev + 1).padStart(2, "0")}h`
+    );
+    return ranges.join(", ");
+  }
+
+  function renderBreakdownSection(breakdownValues, breakdownKeys) {
+    if (!breakdownValues || !breakdownKeys) return "";
+    const labels = {
+      temp: "Water Temp",
+      pressure: "Pressure",
+      light: "Light",
+      wind: "Wind",
+      rain: "Rain / Flow",
+      solunar: "Solunar",
+    };
+
+    const items = breakdownKeys.map((key, idx) => ({
+      key,
+      label: labels[key] || key,
+      val: breakdownValues[idx] ?? 0,
+    }));
+
+    const sortedDesc = [...items].sort((a, b) => b.val - a.val);
+    const topDrivers = sortedDesc
+      .filter((x) => x.val >= 75)
+      .slice(0, 2)
+      .map((x) => x.label);
+    const limiters = sortedDesc
+      .filter((x) => x.val < 55)
+      .slice(-1)
+      .map((x) => x.label);
+
+    let summary = "";
+    if (topDrivers.length && limiters.length) {
+      summary = `Boosted by ${topDrivers.join(" & ")} · held back by ${limiters[0]}`;
+    } else if (topDrivers.length) {
+      summary = `Strongest factors: ${topDrivers.join(" & ")}`;
+    } else if (limiters.length) {
+      summary = `Main limiting factor: ${limiters[0]}`;
+    }
+
+    const barsHtml = items
+      .map((item) => {
+        const cls = getScoreClass(item.val);
+        return `
+          <div class="factor-row">
+            <div class="factor-meta">
+              <span class="factor-name">${escapeHtml(item.label)}</span>
+              <span class="factor-val">${item.val}</span>
+            </div>
+            <div class="factor-track">
+              <div class="factor-fill ${cls}" style="width: ${Math.max(4, item.val)}%"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    return `
+      <section class="breakdown-card">
+        <h3 class="section-heading">
+          <span>Why This Score?</span>
+          <span>6-Factor Model</span>
+        </h3>
+        ${summary ? `<p class="breakdown-summary">${escapeHtml(summary)}</p>` : ""}
+        <div class="factor-grid">${barsHtml}</div>
+      </section>
+    `;
   }
 
   function formatLightPhase(phase) {
@@ -402,9 +518,35 @@
 
     const sunriseStr = todayDaily ? todayDaily.sunrise.slice(11, 16) : "--:--";
     const sunsetStr = todayDaily ? todayDaily.sunset.slice(11, 16) : "--:--";
-    const pressureTrend = formatPressureTrend(currentHour.pressure_diff_3h);
+    const moonPhase = todayDaily?.moon_phase || "";
+    const moonIllum = todayDaily?.moon_illumination_pct;
+    const solunarMajorText = formatCompactHours(todayDaily?.solunar_major);
 
-    const optTempText = `Optimal: ${profile.opt_temp_min}–${profile.opt_temp_max}°C`;
+    const pressureTrend = formatPressureTrend(
+      currentHour.pressure_diff_3h,
+      currentHour.pressure_diff_12h
+    );
+    const waterTemp = currentHour.water_temp_c ?? currentHour.temp_c;
+    const wtTrend = currentHour.water_temp_trend_3d ?? 0;
+    const wtTrendSign = wtTrend > 0 ? "+" : "";
+    const precipMm = currentHour.precip_mm ?? 0;
+    const rain48hMm = currentHour.rain_48h_mm ?? 0;
+    const rainStatus = formatRainStatus(precipMm, rain48hMm, spot.type);
+    const windDir = currentHour.wind_dir && currentHour.wind_dir !== "--" ? ` ${currentHour.wind_dir}` : "";
+    const solunarPeriod = currentHour.solunar_period || "none";
+
+    const seasonInfo = spot.season_status?.[state.selectedSpecies];
+    const seasonStatus = seasonInfo?.status || "open";
+
+    const breakdownKeys = state.forecast.breakdown_keys || [
+      "temp",
+      "pressure",
+      "light",
+      "wind",
+      "rain",
+      "solunar",
+    ];
+    const currentBreakdown = hasSpecies ? currentHour.breakdowns?.[state.selectedSpecies] : null;
 
     // Build HTML sections
     let html = `
@@ -420,10 +562,16 @@
             <span class="phase-pill ${isGoldenNow ? "golden" : ""}">
               ${formatLightPhase(currentHour.light_phase)}
             </span>
+            ${
+              solunarPeriod !== "none"
+                ? `<span class="phase-pill solunar">◐ Solunar ${solunarPeriod === "major" ? "Major" : "Minor"}</span>`
+                : ""
+            }
           </div>
           <div class="sun-row">
             <span>Sunrise ${sunriseStr}</span>
             <span>Sunset ${sunsetStr}</span>
+            ${moonPhase ? `<span>${escapeHtml(moonPhase)} (${moonIllum}%)</span>` : ""}
           </div>
           ${
             bestIn24
@@ -451,15 +599,32 @@
       `;
     }
 
+    const legalCardClass = seasonStatus === "closed" ? "legal-card legal-closed" : "legal-card";
+    const seasonBadgeHtml =
+      seasonStatus === "closed"
+        ? `<span class="season-pill season-closed">Closed Season Active</span>`
+        : seasonStatus === "advisory"
+          ? `<span class="season-pill season-advisory">Check Local Closed Season</span>`
+          : "";
+
     html += `
-      <section class="legal-card" role="note">
+      <section class="${legalCardClass}" role="note">
         <span class="legal-icon" aria-hidden="true">⚖</span>
         <div>
-          <span class="legal-label">ICNF Legal Note</span>
+          <div class="legal-header-row">
+            <span class="legal-label">ICNF Legal Note</span>
+            ${seasonBadgeHtml}
+          </div>
           ${escapeHtml(profile.legal_note)}
         </div>
       </section>
+    `;
 
+    if (hasSpecies && currentBreakdown) {
+      html += renderBreakdownSection(currentBreakdown, breakdownKeys);
+    }
+
+    html += `
       <section>
         <h3 class="section-heading">
           <span>Current Conditions</span>
@@ -467,9 +632,9 @@
         </h3>
         <div class="weather-grid">
           <div class="weather-tile">
-            <div class="weather-label">Air Temperature</div>
-            <div class="weather-value">${currentHour.temp_c.toFixed(1)}°C</div>
-            <div class="weather-sub">${optTempText}</div>
+            <div class="weather-label">Est. Water Temp</div>
+            <div class="weather-value">${waterTemp.toFixed(1)}°C</div>
+            <div class="weather-sub">Air ${currentHour.temp_c.toFixed(1)}°C · ${wtTrendSign}${wtTrend.toFixed(1)}° / 3d</div>
           </div>
           <div class="weather-tile">
             <div class="weather-label">Barometric Pressure</div>
@@ -477,14 +642,24 @@
             <div class="weather-sub ${pressureTrend.cls}">${pressureTrend.text}</div>
           </div>
           <div class="weather-tile">
-            <div class="weather-label">Cloud Cover</div>
-            <div class="weather-value">${currentHour.cloud_cover_pct}%</div>
-            <div class="weather-sub">${profile.prefers_low_light ? "Prefers low light / cover" : "Handles bright sun"}</div>
+            <div class="weather-label">Wind</div>
+            <div class="weather-value">${currentHour.wind_kmh.toFixed(1)} km/h${escapeHtml(windDir)}</div>
+            <div class="weather-sub">${currentHour.wind_kmh >= 5 && currentHour.wind_kmh <= 18 ? "Ideal light chop" : currentHour.wind_kmh < 5 ? "Calm surface" : "Strong wind"}</div>
           </div>
           <div class="weather-tile">
-            <div class="weather-label">Wind Speed</div>
-            <div class="weather-value">${currentHour.wind_kmh.toFixed(1)} km/h</div>
-            <div class="weather-sub">${currentHour.wind_kmh >= 5 && currentHour.wind_kmh <= 18 ? "Ideal light chop" : currentHour.wind_kmh < 5 ? "Calm surface" : "Strong wind"}</div>
+            <div class="weather-label">Rain &amp; Runoff</div>
+            <div class="weather-value">${precipMm.toFixed(1)} mm/h</div>
+            <div class="weather-sub ${rainStatus.cls}">${rainStatus.text}</div>
+          </div>
+          <div class="weather-tile">
+            <div class="weather-label">Cloud Cover</div>
+            <div class="weather-value">${currentHour.cloud_cover_pct}%</div>
+            <div class="weather-sub">Optimal H₂O: ${profile.opt_temp_min}–${profile.opt_temp_max}°C</div>
+          </div>
+          <div class="weather-tile">
+            <div class="weather-label">Moon &amp; Solunar</div>
+            <div class="weather-value">${moonPhase ? escapeHtml(moonPhase) : "—"}</div>
+            <div class="weather-sub">Major: ${escapeHtml(solunarMajorText)}</div>
           </div>
         </div>
       </section>
@@ -522,30 +697,29 @@
             .filter(Boolean)
             .join(" ");
 
-          const subTag =
-            idx === 0
-              ? "Now"
-              : isNewDay
-                ? h.time.slice(5, 10)
-                : isGolden
-                  ? h.light_phase === "dawn"
-                    ? "Dawn"
-                    : "Dusk"
-                  : "";
+          const isMajor = h.solunar_period === "major";
+          const subParts = [];
+          if (idx === 0) subParts.push("Now");
+          else if (isNewDay) subParts.push(h.time.slice(5, 10));
+          if (isGolden) subParts.push(h.light_phase === "dawn" ? "Dawn" : "Dusk");
+          if (isMajor) subParts.push("Solunar");
+          const subTag = subParts.join(" · ");
+          const rainVal = (h.precip_mm ?? 0) > 0 ? `${h.precip_mm.toFixed(1)}mm` : "—";
+          const windLabel = `${Math.round(h.wind_kmh)}${h.wind_dir && h.wind_dir !== "--" ? " " + h.wind_dir : ""}`;
 
           return `
             <tr class="${rowClasses}">
               <td class="time-cell">
                 ${h.time.slice(11, 16)}
-                ${subTag ? `<span class="time-sub ${isGolden ? "golden-tag" : ""}">${subTag}</span>` : ""}
+                ${subTag ? `<span class="time-sub ${isGolden ? "golden-tag" : isMajor ? "solunar-tag" : ""}">${subTag}</span>` : ""}
               </td>
               <td>
                 <span class="score-pill ${cls}">${s}</span>${isBest ? '<span class="best-star" title="Top fishing window">★</span>' : ""}
               </td>
               <td class="num-cell">${h.temp_c.toFixed(1)}°</td>
               <td class="num-cell">${pSign}${h.pressure_diff_3h.toFixed(1)}</td>
-              <td class="num-cell">${h.cloud_cover_pct}%</td>
-              <td class="num-cell">${Math.round(h.wind_kmh)}</td>
+              <td class="num-cell">${rainVal}</td>
+              <td class="num-cell">${escapeHtml(windLabel)}</td>
             </tr>
           `;
         })
@@ -575,9 +749,9 @@
                 <tr>
                   <th>Time</th>
                   <th>Score</th>
-                  <th>Temp</th>
+                  <th>Air</th>
                   <th>Δ3h</th>
-                  <th>Cloud</th>
+                  <th>Rain</th>
                   <th>Wind</th>
                 </tr>
               </thead>

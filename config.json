@@ -2,6 +2,7 @@
   "settings": {
     "timezone": "Europe/Lisbon",
     "forecast_days": 3,
+    "past_days": 7,
     "golden_hour_window_minutes": 90
   },
   "spots": [
@@ -126,10 +127,19 @@
       "opt_temp_max": 28,
       "prefers_low_light": false,
       "weights": {
-        "temp": 0.40,
-        "pressure": 0.30,
+        "temp": 0.30,
+        "pressure": 0.25,
         "light": 0.15,
-        "wind": 0.15
+        "wind": 0.10,
+        "rain": 0.10,
+        "solunar": 0.10
+      },
+      "closed_season": {
+        "start": "03-16",
+        "end": "05-14",
+        "water_types": ["reservoir"],
+        "advisory": false,
+        "label": "Closed season in reservoirs (Mar 16 – May 14)"
       },
       "legal_note": "Closed season in reservoirs: Mar 16 - May 14. Min size: 20cm."
     },
@@ -140,10 +150,12 @@
       "opt_temp_max": 22,
       "prefers_low_light": true,
       "weights": {
-        "temp": 0.20,
-        "pressure": 0.25,
-        "light": 0.40,
-        "wind": 0.15
+        "temp": 0.18,
+        "pressure": 0.20,
+        "light": 0.30,
+        "wind": 0.10,
+        "rain": 0.10,
+        "solunar": 0.12
       },
       "legal_note": "Invasive species: release prohibited."
     },
@@ -154,10 +166,12 @@
       "opt_temp_max": 18,
       "prefers_low_light": true,
       "weights": {
-        "temp": 0.30,
-        "pressure": 0.40,
+        "temp": 0.22,
+        "pressure": 0.30,
         "light": 0.15,
-        "wind": 0.15
+        "wind": 0.10,
+        "rain": 0.13,
+        "solunar": 0.10
       },
       "legal_note": "Invasive species: release prohibited."
     },
@@ -168,10 +182,19 @@
       "opt_temp_max": 16,
       "prefers_low_light": true,
       "weights": {
-        "temp": 0.45,
-        "pressure": 0.25,
-        "light": 0.20,
-        "wind": 0.10
+        "temp": 0.32,
+        "pressure": 0.20,
+        "light": 0.18,
+        "wind": 0.08,
+        "rain": 0.14,
+        "solunar": 0.08
+      },
+      "closed_season": {
+        "start": "09-01",
+        "end": "02-28",
+        "water_types": ["river", "reservoir"],
+        "advisory": true,
+        "label": "Typical trout closed season (verify local ICNF rules)"
       },
       "legal_note": "Check ICNF seasonal rules for native brown trout."
     },
@@ -182,10 +205,12 @@
       "opt_temp_max": 26,
       "prefers_low_light": false,
       "weights": {
-        "temp": 0.40,
-        "pressure": 0.30,
-        "light": 0.15,
-        "wind": 0.15
+        "temp": 0.30,
+        "pressure": 0.25,
+        "light": 0.12,
+        "wind": 0.12,
+        "rain": 0.11,
+        "solunar": 0.10
       },
       "legal_note": "No min size; open year-round. In rivers (lotic waters), release is prohibited outside authorized concessions."
     },
@@ -196,10 +221,19 @@
       "opt_temp_max": 24,
       "prefers_low_light": true,
       "weights": {
-        "temp": 0.35,
-        "pressure": 0.30,
-        "light": 0.20,
-        "wind": 0.15
+        "temp": 0.25,
+        "pressure": 0.25,
+        "light": 0.16,
+        "wind": 0.12,
+        "rain": 0.14,
+        "solunar": 0.08
+      },
+      "closed_season": {
+        "start": "03-15",
+        "end": "05-31",
+        "water_types": ["river", "reservoir"],
+        "advisory": true,
+        "label": "Spring spawning period — verify local ICNF closed season"
       },
       "legal_note": "Native species: check ICNF spring closed season and local min size (typically 20cm). Some southern species require mandatory release."
     },
@@ -210,10 +244,19 @@
       "opt_temp_max": 22,
       "prefers_low_light": false,
       "weights": {
-        "temp": 0.35,
-        "pressure": 0.30,
-        "light": 0.20,
-        "wind": 0.15
+        "temp": 0.28,
+        "pressure": 0.25,
+        "light": 0.18,
+        "wind": 0.12,
+        "rain": 0.10,
+        "solunar": 0.07
+      },
+      "closed_season": {
+        "start": "03-15",
+        "end": "05-31",
+        "water_types": ["river", "reservoir"],
+        "advisory": true,
+        "label": "Spring spawning period — verify local ICNF closed season"
       },
       "legal_note": "Native species: min size 15cm. Check ICNF spring closed season and local concession rules."
     },
@@ -224,10 +267,12 @@
       "opt_temp_max": 26,
       "prefers_low_light": false,
       "weights": {
-        "temp": 0.40,
-        "pressure": 0.25,
-        "light": 0.15,
-        "wind": 0.20
+        "temp": 0.30,
+        "pressure": 0.22,
+        "light": 0.14,
+        "wind": 0.14,
+        "rain": 0.12,
+        "solunar": 0.08
       },
       "legal_note": "No min size. In rivers (lotic waters), release is prohibited outside authorized concessions."
     }

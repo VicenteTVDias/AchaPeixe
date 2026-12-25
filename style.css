@@ -600,6 +600,11 @@ body {
   color: var(--golden-text);
 }
 
+.phase-pill.solunar {
+  background: rgba(167, 139, 250, 0.16);
+  color: #c4b5fd;
+}
+
 .sun-row {
   display: flex;
   flex-wrap: wrap;
@@ -678,15 +683,117 @@ body {
   line-height: 1.3;
 }
 
+.legal-card.legal-closed {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.42);
+  color: #fecaca;
+}
+
+.legal-header-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
 .legal-label {
   font-weight: 700;
-  display: block;
-  margin-bottom: 2px;
   color: #fbbf24;
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
+.legal-closed .legal-label {
+  color: #f87171;
+}
+
+.season-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.season-closed {
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.5);
+}
+
+.season-advisory {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+/* Score Breakdown Card */
+.breakdown-card {
+  padding: 12px 13px;
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+}
+
+.breakdown-summary {
+  margin: 0 0 10px;
+  font-size: 0.77rem;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+.factor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 12px;
+}
+
+.factor-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.factor-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.72rem;
+}
+
+.factor-name {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.factor-val {
+  color: var(--text-primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.factor-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  overflow: hidden;
+}
+
+.factor-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.22s ease;
+}
+
+.factor-fill.score-high { background: var(--score-high); }
+.factor-fill.score-mid  { background: var(--score-mid); }
+.factor-fill.score-low  { background: var(--score-low); }
 
 /* Current Weather Grid */
 .section-heading {
@@ -843,6 +950,10 @@ body {
 
 .time-sub.golden-tag {
   color: var(--golden-text);
+}
+
+.time-sub.solunar-tag {
+  color: #c4b5fd;
 }
 
 .score-pill {
