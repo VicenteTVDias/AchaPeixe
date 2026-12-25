@@ -5,6 +5,23 @@
   const STORAGE_LANG_KEY = "achapeixe_lang";
   const STORAGE_FAVS_KEY = "achapeixe_favorites";
 
+  // Flagship spots prioritized as regional anchors when zoomed out
+  const FLAGSHIP_SPOTS = new Set([
+    "minho_cerveira",
+    "barragem_alto_lindoso",
+    "douro_regua",
+    "barragem_azibo",
+    "tejo_cartaxo",
+    "barragem_castelo_bode",
+    "barragem_aguieira",
+    "lagoa_comprida",
+    "barragem_sao_domingos",
+    "barragem_montargil",
+    "barragem_alqueva",
+    "barragem_santa_clara",
+    "barragem_odeleite",
+  ]);
+
   /* -------------------- i18n Dictionary (EN / PT) -------------------- */
 
   const I18N = {
@@ -107,6 +124,7 @@
       lbEmptyFilter: "No spots match this filter.",
       mapStandard: "Standard Map (OSM)",
       mapSatellite: "Satellite (Esri)",
+      zoomHint: (shown, total) => `Showing ${shown} of ${total} spots · Zoom in to see all`,
       moonPhases: {
         "New Moon": "New Moon",
         "Waxing Crescent": "Waxing Crescent",
@@ -217,6 +235,7 @@
       lbEmptyFilter: "Nenhum local corresponde a este filtro.",
       mapStandard: "Mapa Padrão (OSM)",
       mapSatellite: "Satélite (Esri)",
+      zoomHint: (shown, total) => `A mostrar ${shown} de ${total} locais · Aproxime para ver todos`,
       moonPhases: {
         "New Moon": "Lua Nova",
         "Waxing Crescent": "Lua Crescente",
@@ -310,6 +329,7 @@
     spotName: document.getElementById("spot-name"),
     panelBody: document.getElementById("panel-body"),
     statusBanner: document.getElementById("status-banner"),
+    zoomHintPill: document.getElementById("zoom-hint-pill"),
   };
 
   const t = () => I18N[state.lang] || I18N.en;
@@ -599,6 +619,96 @@
 
   /* -------------------- Map Setup -------------------- */
 
+  function getRegionKey(lat) {
+    if (lat >= 40.7) return "north";
+    if (lat >= 38.65) return "center";
+    return "south";
+  }
+
+  function selectVisibleSpotsForZoom(filteredSpots) {
+    const zoom = state.map ? state.map.getZoom() : DEFAULT_ZOOM;
+    // Zoomed in locally: show every single spot
+    if (zoom >= 9 || filteredSpots.length <= 9) {
+      return new Set(filteredSpots.map((s) => s.id));
+    }
+
+    const visibleIds = new Set();
+    const placedPoints = [];
+
+    const tryPlace = (spot, minDistPx, force = false) => {
+      const pt = state.map.latLngToContainerPoint([spot.lat, spot.lon]);
+      if (!force) {
+        for (const existing of placedPoints) {
+          if (pt.distanceTo(existing) < minDistPx) return false;
+        }
+      }
+      visibleIds.add(spot.id);
+      placedPoints.push(pt);
+      return true;
+    };
+
+    const scoreMap = new Map();
+    filteredSpots.forEach((spot) => {
+      scoreMap.set(spot.id, getActiveHourForSpot(spot, state.selectedSpecies).score);
+    });
+
+    const sortCandidates = (list) =>
+      [...list].sort((a, b) => {
+        const aHas = scoreMap.get(a.id) !== null ? 1 : 0;
+        const bHas = scoreMap.get(b.id) !== null ? 1 : 0;
+        if (bHas !== aHas) return bHas - aHas;
+
+        const aRank = (scoreMap.get(a.id) ?? 0) + (FLAGSHIP_SPOTS.has(a.id) ? 8 : 0);
+        const bRank = (scoreMap.get(b.id) ?? 0) + (FLAGSHIP_SPOTS.has(b.id) ? 8 : 0);
+        return bRank - aRank;
+      });
+
+    // Always show selected spot & favorites first
+    filteredSpots.forEach((spot) => {
+      if (spot.id === state.selectedSpotId || state.favorites.has(spot.id)) {
+        tryPlace(spot, 0, true);
+      }
+    });
+
+    if (zoom <= 7) {
+      // Whole Portugal overview: show 2-3 key spots per region (North / Center / South)
+      const regions = { north: [], center: [], south: [] };
+      filteredSpots.forEach((spot) => {
+        if (!visibleIds.has(spot.id)) {
+          regions[getRegionKey(spot.lat)].push(spot);
+        }
+      });
+
+      const MAX_PER_REGION = 3;
+      const MIN_DIST_PX = 58;
+
+      Object.keys(regions).forEach((reg) => {
+        let countInRegion = filteredSpots.filter(
+          (s) => visibleIds.has(s.id) && getRegionKey(s.lat) === reg
+        ).length;
+
+        const ordered = sortCandidates(regions[reg]);
+        for (const spot of ordered) {
+          if (countInRegion >= MAX_PER_REGION) break;
+          if (tryPlace(spot, MIN_DIST_PX, false)) {
+            countInRegion += 1;
+          }
+        }
+      });
+    } else {
+      // Mid zoom (z === 8): smoothly reveal more spots across each region without overlap
+      const MIN_DIST_PX = 52;
+      const ordered = sortCandidates(
+        filteredSpots.filter((s) => !visibleIds.has(s.id))
+      );
+      for (const spot of ordered) {
+        tryPlace(spot, MIN_DIST_PX, false);
+      }
+    }
+
+    return visibleIds;
+  }
+
   function initMap() {
     state.osmLayer = L.tileLayer(
       "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -632,7 +742,12 @@
 
     const syncZoomClass = () => {
       const container = state.map.getContainer();
-      container.classList.toggle("map-zoom-far", state.map.getZoom() <= 8);
+      const z = state.map.getZoom();
+      container.classList.toggle("map-zoom-far", z <= 7);
+      container.classList.toggle("map-zoom-mid", z === 8);
+      if (state.forecast) {
+        renderMarkers();
+      }
     };
     state.map.on("zoomend", syncZoomClass);
     syncZoomClass();
@@ -679,15 +794,22 @@
   function renderMarkers() {
     if (!state.forecast) return;
     const spots = state.forecast.spots || [];
-    const latLngs = [];
+    const latLngs = spots.map((s) => [s.lat, s.lon]);
+
+    if (latLngs.length > 0 && !state.spotsBounds) {
+      state.spotsBounds = L.latLngBounds(latLngs);
+      fitAllSpots();
+    }
+
+    const filteredSpots = spots.filter(spotMatchesFilter);
+    const zoomVisibleIds = selectVisibleSpotsForZoom(filteredSpots);
 
     spots.forEach((spot) => {
-      const visible = spotMatchesFilter(spot);
+      const visible = zoomVisibleIds.has(spot.id);
       const { score, badgeSub } = getActiveHourForSpot(spot, state.selectedSpecies);
       const isSelected = spot.id === state.selectedSpotId;
       const isFav = state.favorites.has(spot.id);
       const icon = createMarkerIcon(spot, score, badgeSub, isSelected, isFav);
-      latLngs.push([spot.lat, spot.lon]);
 
       let marker = state.markersById.get(spot.id);
       if (!marker) {
@@ -712,9 +834,18 @@
       }
     });
 
-    if (latLngs.length > 0 && !state.spotsBounds) {
-      state.spotsBounds = L.latLngBounds(latLngs);
-      fitAllSpots();
+    // Update zoom hint pill when spots are summarized
+    if (els.zoomHintPill) {
+      const hiddenCount = filteredSpots.length - zoomVisibleIds.size;
+      if (hiddenCount > 0) {
+        els.zoomHintPill.textContent = t().zoomHint(
+          zoomVisibleIds.size,
+          filteredSpots.length
+        );
+        els.zoomHintPill.hidden = false;
+      } else {
+        els.zoomHintPill.hidden = true;
+      }
     }
   }
 
@@ -1535,6 +1666,9 @@
     });
 
     els.fitSpotsBtn.addEventListener("click", fitAllSpots);
+    if (els.zoomHintPill) {
+      els.zoomHintPill.addEventListener("click", () => state.map.zoomIn(2));
+    }
     els.closePanelBtn.addEventListener("click", closeDetailPanel);
     els.drawerHandle.addEventListener("click", closeDetailPanel);
     els.leaderboardToggleBtn.addEventListener("click", () => toggleLeaderboard());

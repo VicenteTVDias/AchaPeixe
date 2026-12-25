@@ -640,9 +640,9 @@ body {
 
 /* Compact uncluttered markers when zoomed out over all of Portugal */
 .map-zoom-far .spot-badge {
-  width: 34px;
-  height: 34px;
-  font-size: 0.8rem;
+  width: 36px;
+  height: 36px;
+  font-size: 0.82rem;
   border-width: 2px;
 }
 
@@ -651,12 +651,61 @@ body {
 }
 
 .map-zoom-far .spot-label {
+  font-size: 0.67rem;
+  padding: 2px 7px;
+}
+
+.map-zoom-mid .spot-badge {
+  width: 38px;
+  height: 38px;
+  font-size: 0.86rem;
+  border-width: 2px;
+}
+
+.map-zoom-mid .spot-label {
   opacity: 0;
 }
 
-.map-zoom-far .spot-pin:hover .spot-label,
-.map-zoom-far .spot-pin.selected .spot-label {
+.map-zoom-mid .spot-pin:hover .spot-label,
+.map-zoom-mid .spot-pin.selected .spot-label {
   opacity: 1;
+}
+
+/* Zoom Hint Pill */
+.zoom-hint-pill {
+  position: fixed;
+  top: calc(var(--topbar-height) + 22px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 640;
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 6px 13px;
+  border-radius: 999px;
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s ease, color 0.15s ease;
+}
+
+.zoom-hint-pill:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.zoom-hint-pill[hidden] {
+  display: none;
+}
+
+.app-shell.detail-open .zoom-hint-pill {
+  left: calc((100vw - 442px) / 2);
 }
 
 /* ---------- Side Panels (Strictly Below Top Bar on Desktop!) ---------- */
@@ -1502,6 +1551,16 @@ body {
   .app-shell.detail-open .leaflet-top.leaflet-right,
   .app-shell.detail-open .leaflet-bottom.leaflet-right {
     right: 10px;
+  }
+
+  .zoom-hint-pill,
+  .app-shell.detail-open .zoom-hint-pill {
+    top: calc(var(--topbar-height) + 18px);
+    left: 10px;
+    transform: none;
+    max-width: calc(100vw - 72px);
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .leaflet-bottom.leaflet-right {
