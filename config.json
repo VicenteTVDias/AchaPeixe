@@ -11,7 +11,15 @@
       "type": "river",
       "lat": 39.1228,
       "lon": -8.7457,
-      "species": ["black_bass", "zander", "pike"]
+      "species": [
+        "black_bass",
+        "zander",
+        "pike",
+        "carp",
+        "barbel",
+        "boga",
+        "crucian_carp"
+      ]
     },
     {
       "id": "barragem_magos",
@@ -19,7 +27,15 @@
       "type": "reservoir",
       "lat": 38.9929,
       "lon": -8.6799,
-      "species": ["black_bass", "zander", "pike"]
+      "species": [
+        "black_bass",
+        "zander",
+        "pike",
+        "carp",
+        "barbel",
+        "boga",
+        "crucian_carp"
+      ]
     },
     {
       "id": "barragem_montargil",
@@ -27,12 +43,85 @@
       "type": "reservoir",
       "lat": 39.0542,
       "lon": -8.1767,
-      "species": ["black_bass", "zander", "pike"]
+      "species": [
+        "black_bass",
+        "zander",
+        "pike",
+        "carp",
+        "barbel",
+        "boga",
+        "crucian_carp"
+      ]
+    },
+    {
+      "id": "barragem_coruche",
+      "name": "Barragem de Coruche (Monte da Barca)",
+      "type": "reservoir",
+      "lat": 38.8797,
+      "lon": -8.4671,
+      "species": [
+        "black_bass",
+        "zander",
+        "pike",
+        "carp",
+        "barbel",
+        "boga",
+        "crucian_carp"
+      ]
+    },
+    {
+      "id": "barragem_sao_domingos",
+      "name": "Barragem de São Domingos (Peniche)",
+      "type": "reservoir",
+      "lat": 39.3343,
+      "lon": -9.3177,
+      "species": [
+        "black_bass",
+        "zander",
+        "pike",
+        "carp",
+        "barbel",
+        "boga",
+        "crucian_carp"
+      ]
+    },
+    {
+      "id": "rio_sorraia_coruche",
+      "name": "Rio Sorraia (Coruche)",
+      "type": "river",
+      "lat": 38.9575,
+      "lon": -8.5217,
+      "species": [
+        "black_bass",
+        "zander",
+        "pike",
+        "carp",
+        "barbel",
+        "boga",
+        "crucian_carp"
+      ]
+    },
+    {
+      "id": "acude_agolada",
+      "name": "Açude da Agolada (Coruche)",
+      "type": "reservoir",
+      "lat": 38.9658,
+      "lon": -8.5592,
+      "species": [
+        "black_bass",
+        "zander",
+        "pike",
+        "carp",
+        "barbel",
+        "boga",
+        "crucian_carp"
+      ]
     }
   ],
   "species_profiles": {
     "black_bass": {
       "name": "Black Bass (Achigã)",
+      "category": "predator",
       "opt_temp_min": 18,
       "opt_temp_max": 28,
       "prefers_low_light": false,
@@ -46,6 +135,7 @@
     },
     "zander": {
       "name": "Zander (Lucioperca)",
+      "category": "predator",
       "opt_temp_min": 10,
       "opt_temp_max": 22,
       "prefers_low_light": true,
@@ -59,6 +149,7 @@
     },
     "pike": {
       "name": "Pike (Lúcio)",
+      "category": "predator",
       "opt_temp_min": 6,
       "opt_temp_max": 18,
       "prefers_low_light": true,
@@ -72,6 +163,7 @@
     },
     "trout": {
       "name": "Trout (Truta)",
+      "category": "predator",
       "opt_temp_min": 8,
       "opt_temp_max": 16,
       "prefers_low_light": true,
@@ -82,6 +174,62 @@
         "wind": 0.10
       },
       "legal_note": "Check ICNF seasonal rules for native brown trout."
+    },
+    "carp": {
+      "name": "Carp (Carpa)",
+      "category": "non_predator",
+      "opt_temp_min": 16,
+      "opt_temp_max": 26,
+      "prefers_low_light": false,
+      "weights": {
+        "temp": 0.40,
+        "pressure": 0.30,
+        "light": 0.15,
+        "wind": 0.15
+      },
+      "legal_note": "No min size; open year-round. In rivers (lotic waters), release is prohibited outside authorized concessions."
+    },
+    "barbel": {
+      "name": "Barbel (Barbo)",
+      "category": "non_predator",
+      "opt_temp_min": 14,
+      "opt_temp_max": 24,
+      "prefers_low_light": true,
+      "weights": {
+        "temp": 0.35,
+        "pressure": 0.30,
+        "light": 0.20,
+        "wind": 0.15
+      },
+      "legal_note": "Native species: check ICNF spring closed season and local min size (typically 20cm). Some southern species require mandatory release."
+    },
+    "boga": {
+      "name": "Iberian Nase (Boga)",
+      "category": "non_predator",
+      "opt_temp_min": 12,
+      "opt_temp_max": 22,
+      "prefers_low_light": false,
+      "weights": {
+        "temp": 0.35,
+        "pressure": 0.30,
+        "light": 0.20,
+        "wind": 0.15
+      },
+      "legal_note": "Native species: min size 15cm. Check ICNF spring closed season and local concession rules."
+    },
+    "crucian_carp": {
+      "name": "Crucian Carp (Pimpão)",
+      "category": "non_predator",
+      "opt_temp_min": 14,
+      "opt_temp_max": 26,
+      "prefers_low_light": false,
+      "weights": {
+        "temp": 0.40,
+        "pressure": 0.25,
+        "light": 0.15,
+        "wind": 0.20
+      },
+      "legal_note": "No min size. In rivers (lotic waters), release is prohibited outside authorized concessions."
     }
   }
 }

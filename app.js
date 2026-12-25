@@ -266,22 +266,40 @@
       state.selectedSpecies = speciesIds[0];
     }
 
-    els.speciesSelector.innerHTML = speciesIds
-      .map((id) => {
-        const shortName = formatShortSpeciesName(profiles[id].name);
-        const activeClass = id === state.selectedSpecies ? "active" : "";
-        return `
-          <button
-            type="button"
-            class="species-btn ${activeClass}"
-            data-species="${escapeHtml(id)}"
-            aria-pressed="${id === state.selectedSpecies}"
-          >
-            ${escapeHtml(shortName)}
-          </button>
-        `;
-      })
-      .join("");
+    const predators = speciesIds.filter((id) => profiles[id].category !== "non_predator");
+    const nonPredators = speciesIds.filter((id) => profiles[id].category === "non_predator");
+
+    const renderGroup = (ids, label) => {
+      if (ids.length === 0) return "";
+      const buttons = ids
+        .map((id) => {
+          const shortName = formatShortSpeciesName(profiles[id].name);
+          const activeClass = id === state.selectedSpecies ? "active" : "";
+          return `
+            <button
+              type="button"
+              class="species-btn ${activeClass}"
+              data-species="${escapeHtml(id)}"
+              aria-pressed="${id === state.selectedSpecies}"
+            >
+              ${escapeHtml(shortName)}
+            </button>
+          `;
+        })
+        .join("");
+
+      return `
+        <div class="species-group">
+          <span class="species-group-label">${escapeHtml(label)}</span>
+          <div class="species-group-btns">${buttons}</div>
+        </div>
+      `;
+    };
+
+    els.speciesSelector.innerHTML =
+      renderGroup(predators, "Predators") +
+      (predators.length && nonPredators.length ? '<span class="species-divider" aria-hidden="true"></span>' : "") +
+      renderGroup(nonPredators, "Non-Predators");
 
     els.speciesSelector.querySelectorAll(".species-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -427,7 +445,7 @@
       html += `
         <section class="na-notice">
           <strong>${escapeHtml(formatShortSpeciesName(profile.name))}</strong> is not listed for ${escapeHtml(spot.name)}.
-          Switch to an active predator at this spot:
+          Switch to an active species at this spot:
           <div class="na-quick-picks">${availableBtns}</div>
         </section>
       `;

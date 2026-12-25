@@ -1,7 +1,7 @@
 {
-  "name": "AchaPeixe — Portugal Freshwater Predator Forecast",
+  "name": "AchaPeixe — Portugal Freshwater Fishing Forecast",
   "short_name": "AchaPeixe",
-  "description": "Hourly freshwater predator fishing activity forecast for Portugal (Black Bass, Zander, Pike, Trout).",
+  "description": "Hourly freshwater fishing activity forecast for Portugal (Black Bass, Zander, Pike, Trout, Carp, Barbel, Boga, Crucian Carp).",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
