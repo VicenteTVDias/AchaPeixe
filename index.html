@@ -128,15 +128,25 @@
           </div>
           <h2 id="leaderboard-title" class="spot-name">Top Spots</h2>
         </div>
-        <button id="close-leaderboard-btn" class="close-btn" type="button" aria-label="Close leaderboard">
-          ✕
-        </button>
+        <div class="panel-header-actions">
+          <button id="near-me-btn" class="near-me-btn" type="button" title="Use your GPS location to sort nearby spots">
+            <span aria-hidden="true">◎</span>
+            <span id="near-me-label">Near Me</span>
+          </button>
+          <button id="close-leaderboard-btn" class="close-btn" type="button" aria-label="Close leaderboard">
+            ✕
+          </button>
+        </div>
       </div>
 
       <div class="leaderboard-filter-bar">
         <div id="leaderboard-water-filter" class="filter-pills" role="group" aria-label="Filter spots">
           <!-- Synced with dock filter -->
         </div>
+        <div id="leaderboard-sort-bar" class="sort-pills" role="group" aria-label="Sort spots">
+          <!-- Populated dynamically -->
+        </div>
+        <div id="geo-status-note" class="geo-status-note" hidden></div>
       </div>
 
       <div id="leaderboard-body" class="panel-body leaderboard-body">

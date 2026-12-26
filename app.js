@@ -24,6 +24,20 @@
       tapToFocus: "Click to inspect",
       seasonClosedShort: "Closed",
       seasonAdvisoryShort: "Season?",
+      nearbySpots: "Nearby Spots",
+      bestInRadius: (km) => `Best spot within ${km} km right now`,
+      noNearbySpots: (km) => `No other spots within ${km} km. Try a wider radius.`,
+      deltaPts: (n) => `+${n} pts`,
+      deltaSpecies: (n) => `+${n} sp`,
+      nearMe: "Near Me",
+      locating: "Locating…",
+      geoActive: "Using your GPS location",
+      geoDenied: "Location access unavailable — showing default order.",
+      geoUnsupported: "Geolocation is not supported in this browser.",
+      sortOptimal: "Optimal",
+      sortScore: "Best Score",
+      sortSpecies: "Most Species",
+      sortNearest: "Nearest",
       topSpots: "Top Spots",
       centerMap: "Center",
       now: "Now",
@@ -144,6 +158,20 @@
       tapToFocus: "Clique para detalhar",
       seasonClosedShort: "Defeso",
       seasonAdvisoryShort: "Defeso?",
+      nearbySpots: "Locais Próximos",
+      bestInRadius: (km) => `Melhor local num raio de ${km} km agora`,
+      noNearbySpots: (km) => `Sem outros locais num raio de ${km} km. Experimente aumentar o raio.`,
+      deltaPts: (n) => `+${n} pts`,
+      deltaSpecies: (n) => `+${n} esp`,
+      nearMe: "Perto de Mim",
+      locating: "A localizar…",
+      geoActive: "A usar a sua localização GPS",
+      geoDenied: "Localização indisponível — a mostrar ordem padrão.",
+      geoUnsupported: "Geolocalização não suportada neste browser.",
+      sortOptimal: "Ótimo",
+      sortScore: "Melhor Score",
+      sortSpecies: "Mais Espécies",
+      sortNearest: "Mais Próximo",
       topSpots: "Melhores Locais",
       centerMap: "Centrar",
       now: "Agora",
@@ -290,6 +318,12 @@
     selectedHourNum: 12, // 0..23
     inspectedHourTime: null, // "YYYY-MM-DDTHH:00" when user clicks a timeline row/bar
     waterFilter: "all", // "all" | "river" | "reservoir" | "favorites"
+    leaderboardSort: "optimal", // "optimal" | "score" | "species" | "nearest"
+    nearbyRadiusKm: 50, // 25 | 50 | 75
+    userLocation: null, // { lat, lon }
+    userMarker: null,
+    geoStatus: "idle", // "idle" | "loading" | "active" | "error"
+    geoMessage: "",
     leaderboardOpen: false,
     map: null,
     clusterGroup: null,
@@ -309,6 +343,10 @@
     dayTabs: document.getElementById("day-tabs"),
     dockWaterFilter: document.getElementById("dock-water-filter"),
     leaderboardWaterFilter: document.getElementById("leaderboard-water-filter"),
+    leaderboardSortBar: document.getElementById("leaderboard-sort-bar"),
+    nearMeBtn: document.getElementById("near-me-btn"),
+    nearMeLabel: document.getElementById("near-me-label"),
+    geoStatusNote: document.getElementById("geo-status-note"),
     hourScrubberRow: document.getElementById("hour-scrubber-row"),
     peakModeBtn: document.getElementById("peak-mode-btn"),
     scrubberHourLabel: document.getElementById("scrubber-hour-label"),
@@ -558,6 +596,108 @@
 
   function hideStatus() {
     els.statusBanner.hidden = true;
+  }
+
+  /* -------------------- Distance & Drive Time Utilities -------------------- */
+
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) *
+        Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function estimateDrive(straightKm) {
+    const roadKm = Math.max(1, Math.round(straightKm * 1.25));
+    const mins = Math.max(2, Math.round((roadKm / 65) * 60));
+    const timeStr =
+      mins >= 60
+        ? `~${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m`
+        : `~${mins} min`;
+    return {
+      roadKm,
+      mins,
+      shortKm: `~${roadKm} km`,
+      label: `~${roadKm} km · ${timeStr}`,
+    };
+  }
+
+  function getReferencePoint() {
+    if (state.userLocation) {
+      return { lat: state.userLocation.lat, lon: state.userLocation.lon, source: "gps" };
+    }
+    if (state.selectedSpotId && state.forecast) {
+      const spot = state.forecast.spots.find((s) => s.id === state.selectedSpotId);
+      if (spot) return { lat: spot.lat, lon: spot.lon, source: "spot", spotId: spot.id };
+    }
+    return null;
+  }
+
+  function requestUserLocation(autoSortNearest = true) {
+    if (!navigator.geolocation) {
+      state.geoStatus = "error";
+      state.geoMessage = t().geoUnsupported;
+      renderGeoControls();
+      return;
+    }
+
+    state.geoStatus = "loading";
+    state.geoMessage = "";
+    renderGeoControls();
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        state.userLocation = {
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+        };
+        state.geoStatus = "active";
+        state.geoMessage = t().geoActive;
+
+        if (autoSortNearest) {
+          state.leaderboardSort = "nearest";
+        }
+
+        if (state.map) {
+          if (state.userMarker) state.map.removeLayer(state.userMarker);
+          state.userMarker = L.circleMarker(
+            [state.userLocation.lat, state.userLocation.lon],
+            {
+              radius: 7,
+              color: "#ffffff",
+              weight: 2.5,
+              fillColor: "#38bdf8",
+              fillOpacity: 1,
+            }
+          )
+            .bindTooltip(t().nearMe)
+            .addTo(state.map);
+
+          state.map.setView(
+            [state.userLocation.lat, state.userLocation.lon],
+            Math.max(state.map.getZoom(), 9),
+            { animate: true }
+          );
+        }
+
+        renderGeoControls();
+        renderLeaderboardSortPills();
+        if (state.leaderboardOpen) renderLeaderboard();
+      },
+      () => {
+        state.geoStatus = "error";
+        state.geoMessage = t().geoDenied;
+        renderGeoControls();
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+    );
   }
 
   /* -------------------- Spot Filtering & Target Hour Resolution -------------------- */
@@ -921,6 +1061,7 @@
     els.leaderboardTitle.textContent = tr.topSpots;
     els.fitSpotsBtn.textContent = tr.centerMap;
     els.peakModeBtn.textContent = tr.peakWindow;
+    renderGeoControls();
 
     if (state.forecast) {
       els.updatedBadge.textContent = formatGeneratedAt(
@@ -1083,6 +1224,75 @@
     });
   }
 
+  function renderGeoControls() {
+    const tr = t();
+    if (els.nearMeBtn && els.nearMeLabel) {
+      els.nearMeBtn.classList.toggle("active", state.geoStatus === "active");
+      els.nearMeLabel.textContent =
+        state.geoStatus === "loading" ? tr.locating : tr.nearMe;
+    }
+    if (els.geoStatusNote) {
+      if (state.geoStatus === "error" && state.geoMessage) {
+        els.geoStatusNote.textContent = state.geoMessage;
+        els.geoStatusNote.classList.remove("info");
+        els.geoStatusNote.hidden = false;
+      } else if (state.geoStatus === "active") {
+        els.geoStatusNote.textContent = tr.geoActive;
+        els.geoStatusNote.classList.add("info");
+        els.geoStatusNote.hidden = false;
+      } else {
+        els.geoStatusNote.hidden = true;
+      }
+    }
+  }
+
+  function renderLeaderboardSortPills() {
+    if (!els.leaderboardSortBar) return;
+    const tr = t();
+    const refPoint = getReferencePoint();
+
+    // If "nearest" was active but reference point disappeared, fall back to optimal
+    if (state.leaderboardSort === "nearest" && !refPoint) {
+      state.leaderboardSort = "optimal";
+    }
+
+    const options = [
+      { id: "optimal", label: tr.sortOptimal },
+      { id: "score", label: tr.sortScore },
+      { id: "species", label: tr.sortSpecies },
+      { id: "nearest", label: tr.sortNearest },
+    ];
+
+    els.leaderboardSortBar.innerHTML = options
+      .map((opt) => {
+        const active = state.leaderboardSort === opt.id;
+        return `
+          <button
+            type="button"
+            class="sort-pill ${active ? "active" : ""}"
+            data-sort="${opt.id}"
+            aria-pressed="${active}"
+          >
+            ${escapeHtml(opt.label)}
+          </button>
+        `;
+      })
+      .join("");
+
+    els.leaderboardSortBar.querySelectorAll(".sort-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sortId = btn.dataset.sort;
+        if (sortId === "nearest" && !getReferencePoint()) {
+          requestUserLocation(true);
+          return;
+        }
+        state.leaderboardSort = sortId;
+        renderLeaderboardSortPills();
+        if (state.leaderboardOpen) renderLeaderboard();
+      });
+    });
+  }
+
   /* -------------------- State Mutators -------------------- */
 
   function setLanguage(lang) {
@@ -1099,6 +1309,7 @@
     renderSpeciesSelector();
     renderDayTabs();
     renderFilterPills();
+    renderLeaderboardSortPills();
     renderMarkers();
     if (state.leaderboardOpen) renderLeaderboard();
     if (state.selectedSpotId) renderDetailPanel(state.selectedSpotId);
@@ -1203,6 +1414,7 @@
     els.leaderboardSubtitle.textContent = `${speciesLabel} · ${timeLabel}`;
 
     const spots = (state.forecast.spots || []).filter(spotMatchesFilter);
+    renderLeaderboardSortPills();
     if (spots.length === 0) {
       els.leaderboardBody.innerHTML = `<div class="lb-empty">${
         state.waterFilter === "favorites" ? t().lbEmptyFavs : t().lbEmptyFilter
@@ -1210,33 +1422,56 @@
       return;
     }
 
+    const refPoint = getReferencePoint();
+
     const ranked = spots
       .map((spot) => {
         const active = getActiveHourForSpot(spot, state.selectedSpecies);
+        // Compute open-season active count even in single-species mode for "Most Species" & "Optimal"
+        const allAtHour = evaluateAllSpeciesAtHour(spot, active.hour);
+        const activeCount = active.activeCount ?? allAtHour.activeCount;
+        const distKm = refPoint
+          ? haversineKm(refPoint.lat, refPoint.lon, spot.lat, spot.lon)
+          : null;
         return {
           spot,
           score: active.score,
           hour: active.hour,
           bestSpeciesId: active.bestSpeciesId,
-          activeCount: active.activeCount,
+          activeCount,
           totalSpecies: active.totalSpecies,
+          distKm,
           isFav: state.favorites.has(spot.id),
         };
       })
       .sort((a, b) => {
-        // Highest score first, then active species count in "all" mode, then favorites
         const sa = a.score ?? -1;
         const sb = b.score ?? -1;
-        if (sb !== sa) return sb - sa;
-        if (isAllMode && (b.activeCount ?? 0) !== (a.activeCount ?? 0)) {
-          return (b.activeCount ?? 0) - (a.activeCount ?? 0);
+
+        if (state.leaderboardSort === "nearest" && a.distKm !== null && b.distKm !== null) {
+          if (Math.abs(a.distKm - b.distKm) > 0.05) return a.distKm - b.distKm;
+          return sb - sa;
         }
+        if (state.leaderboardSort === "species") {
+          if (b.activeCount !== a.activeCount) return b.activeCount - a.activeCount;
+          return sb - sa;
+        }
+        if (state.leaderboardSort === "score") {
+          if (sb !== sa) return sb - sa;
+          return b.activeCount - a.activeCount;
+        }
+        // "optimal": balances peak score + active species count
+        const optA = sa + a.activeCount * 3;
+        const optB = sb + b.activeCount * 3;
+        if (optB !== optA) return optB - optA;
+        if (sb !== sa) return sb - sa;
         return (b.isFav ? 1 : 0) - (a.isFav ? 1 : 0);
       });
 
     els.leaderboardBody.innerHTML = ranked
       .map((entry, idx) => {
-        const { spot, score, hour, bestSpeciesId, activeCount, totalSpecies, isFav } = entry;
+        const { spot, score, hour, bestSpeciesId, activeCount, totalSpecies, distKm, isFav } =
+          entry;
         const scoreCls = getScoreClass(score);
         const typeLabel = spot.type === "river" ? t().river : t().reservoir;
         const wt = (hour?.water_temp_c ?? hour?.temp_c ?? 0).toFixed(1);
@@ -1252,6 +1487,10 @@
           isAllMode && topSpeciesName
             ? `<span class="lb-top-species">${escapeHtml(topSpeciesName)} · ${escapeHtml(t().activeOfTotal(activeCount ?? 0, totalSpecies))}</span>`
             : "";
+        const distChip =
+          distKm !== null && distKm > 0.2
+            ? `<span class="lb-dist-chip">· ${escapeHtml(estimateDrive(distKm).shortKm)}</span>`
+            : "";
 
         return `
           <button type="button" class="lb-card ${isActive ? "active" : ""}" data-lb-spot="${escapeHtml(spot.id)}">
@@ -1264,6 +1503,7 @@
               <div class="lb-meta">
                 ${allModeMeta}
                 <span>${escapeHtml(typeLabel)}</span>
+                ${distChip}
                 <span>· ${timeStr}</span>
                 <span>· H₂O ${wt}°</span>
                 <span>· ${escapeHtml(wind)}</span>
@@ -1467,6 +1707,153 @@
     `;
   }
 
+  function renderNearbySpotsSection(currentSpot, displayHour) {
+    const tr = t();
+    const profiles = state.forecast.species_profiles || {};
+    const radius = state.nearbyRadiusKm;
+    const isAllMode = state.selectedSpecies === "all";
+    const compareTime = displayHour.time;
+
+    const evalAtCompareHour = (spot) => {
+      const matchedHour =
+        spot.hourly.find((h) => h.time === compareTime) ||
+        getActiveHourForSpot(spot, state.selectedSpecies).hour;
+      if (isAllMode) {
+        return evaluateAllSpeciesAtHour(spot, matchedHour);
+      }
+      const has = spot.species.includes(state.selectedSpecies);
+      const score = has && matchedHour ? matchedHour.scores[state.selectedSpecies] : null;
+      const allInfo = evaluateAllSpeciesAtHour(spot, matchedHour);
+      return {
+        score,
+        bestSpeciesId: has ? state.selectedSpecies : null,
+        activeCount: allInfo.activeCount,
+        totalSpecies: spot.species.length,
+      };
+    };
+
+    const currentEval = evalAtCompareHour(currentSpot);
+    const currentScore = currentEval.score ?? -1;
+    const currentActive = currentEval.activeCount ?? 0;
+
+    const neighbors = (state.forecast.spots || [])
+      .filter((s) => s.id !== currentSpot.id)
+      .map((spot) => {
+        const straightKm = haversineKm(
+          currentSpot.lat,
+          currentSpot.lon,
+          spot.lat,
+          spot.lon
+        );
+        if (straightKm > radius) return null;
+        const ev = evalAtCompareHour(spot);
+        const scoreDelta =
+          ev.score !== null && currentScore >= 0 ? ev.score - currentScore : 0;
+        const activeDelta = (ev.activeCount ?? 0) - currentActive;
+        const isBetter =
+          ev.score !== null &&
+          (scoreDelta > 0 || (isAllMode && scoreDelta === 0 && activeDelta > 0));
+        return {
+          spot,
+          straightKm,
+          drive: estimateDrive(straightKm),
+          score: ev.score,
+          bestSpeciesId: ev.bestSpeciesId,
+          activeCount: ev.activeCount,
+          totalSpecies: ev.totalSpecies,
+          scoreDelta,
+          activeDelta,
+          isBetter,
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => {
+        if (a.isBetter !== b.isBetter) return a.isBetter ? -1 : 1;
+        if (a.isBetter && b.isBetter) {
+          if (b.scoreDelta !== a.scoreDelta) return b.scoreDelta - a.scoreDelta;
+          if (b.activeDelta !== a.activeDelta) return b.activeDelta - a.activeDelta;
+        }
+        return a.straightKm - b.straightKm;
+      });
+
+    const anyBetter = neighbors.some((n) => n.isBetter);
+    const shown = neighbors.slice(0, 4);
+
+    const radiusBtns = [25, 50, 75]
+      .map(
+        (km) => `
+          <button
+            type="button"
+            class="radius-pill ${km === radius ? "active" : ""}"
+            data-nearby-radius="${km}"
+            aria-pressed="${km === radius}"
+          >
+            ${km} km
+          </button>
+        `
+      )
+      .join("");
+
+    const bestBannerHtml =
+      neighbors.length > 0 && !anyBetter && currentEval.score !== null
+        ? `<div class="nearby-best-banner">✓ ${escapeHtml(tr.bestInRadius(radius))}</div>`
+        : "";
+
+    const listHtml =
+      shown.length === 0
+        ? `<div class="nearby-empty">${escapeHtml(tr.noNearbySpots(radius))}</div>`
+        : `<div class="nearby-list">${shown
+            .map((item) => {
+              const scoreCls = getScoreClass(item.score);
+              const deltas = [];
+              if (item.scoreDelta > 0) deltas.push(tr.deltaPts(item.scoreDelta));
+              if (isAllMode && item.activeDelta > 0) {
+                deltas.push(tr.deltaSpecies(item.activeDelta));
+              }
+              const deltaHtml = deltas.length
+                ? `<span class="nearby-delta">${escapeHtml(deltas.join(" · "))}</span>`
+                : "";
+              const topSp =
+                isAllMode && item.bestSpeciesId && profiles[item.bestSpeciesId]
+                  ? `<span>· ${escapeHtml(getSpeciesDisplayName(profiles[item.bestSpeciesId], true))} (${item.activeCount}/${item.totalSpecies})</span>`
+                  : "";
+
+              return `
+                <button
+                  type="button"
+                  class="nearby-row ${item.isBetter ? "is-better" : ""}"
+                  data-nearby-spot="${escapeHtml(item.spot.id)}"
+                >
+                  <div class="nearby-info">
+                    <div class="nearby-name-row">
+                      <span class="nearby-name">${escapeHtml(item.spot.name)}</span>
+                    </div>
+                    <div class="nearby-meta">
+                      <span class="nearby-drive">${escapeHtml(item.drive.label)}</span>
+                      ${topSp}
+                    </div>
+                  </div>
+                  <div class="nearby-right">
+                    ${deltaHtml}
+                    <span class="score-pill ${scoreCls}">${item.score !== null ? item.score : "—"}</span>
+                  </div>
+                </button>
+              `;
+            })
+            .join("")}</div>`;
+
+    return `
+      <section class="nearby-card">
+        <div class="nearby-header">
+          <h3 class="section-heading"><span>${escapeHtml(tr.nearbySpots)}</span></h3>
+          <div class="radius-pills" role="group" aria-label="Nearby radius">${radiusBtns}</div>
+        </div>
+        ${bestBannerHtml}
+        ${listHtml}
+      </section>
+    `;
+  }
+
   function renderDetailPanel(spotId) {
     const spot = state.forecast.spots.find((s) => s.id === spotId);
     if (!spot) return;
@@ -1658,6 +2045,9 @@
       </section>
     `;
 
+    // Nearby Alternatives ("Worth driving nearby?")
+    html += renderNearbySpotsSection(spot, displayHour);
+
     if (hasSpecies && currentBreakdown) {
       html += renderBreakdownSection(currentBreakdown, breakdownKeys);
     }
@@ -1814,6 +2204,19 @@
       });
     });
 
+    els.panelBody.querySelectorAll("[data-nearby-radius]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.nearbyRadiusKm = parseInt(btn.dataset.nearbyRadius, 10);
+        renderDetailPanel(spotId);
+      });
+    });
+
+    els.panelBody.querySelectorAll("[data-nearby-spot]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectSpot(btn.dataset.nearbySpot);
+      });
+    });
+
     els.panelBody.querySelectorAll("[data-inspect-hour]").forEach((el) => {
       el.addEventListener("click", () => {
         const hourTime = el.dataset.inspectHour;
@@ -1845,6 +2248,9 @@
     els.leaderboardToggleBtn.addEventListener("click", () => toggleLeaderboard());
     els.closeLeaderboardBtn.addEventListener("click", () => toggleLeaderboard(false));
     els.leaderboardHandle.addEventListener("click", () => toggleLeaderboard(false));
+    if (els.nearMeBtn) {
+      els.nearMeBtn.addEventListener("click", () => requestUserLocation(true));
+    }
 
     els.favSpotBtn.addEventListener("click", () => {
       if (state.selectedSpotId) toggleFavorite(state.selectedSpotId);
