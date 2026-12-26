@@ -1439,7 +1439,7 @@
           <div class="weather-tile">
             <div class="weather-label">${escapeHtml(tr.wind)}</div>
             <div class="weather-value">${displayHour.wind_kmh.toFixed(1)} km/h${escapeHtml(windDir)}</div>
-            <div class="weather-sub">${escapeHtml(displayHour.wind_kmh >= 5 && displayHour.wind_kmh <= 18 ? tr.idealChop : displayHour.wind_kmh < 5 ? tr.calmSurface : tr.strongWind)}</div>
+            <div class="weather-sub">${escapeHtml(displayHour.wind_kmh >= 8 && displayHour.wind_kmh <= 22 ? tr.idealChop : displayHour.wind_kmh < 8 ? tr.calmSurface : tr.strongWind)}</div>
           </div>
           <div class="weather-tile">
             <div class="weather-label">${escapeHtml(tr.rainRunoff)}</div>

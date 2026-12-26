@@ -30,6 +30,11 @@ BATCH_SIZE = 10
 
 BREAKDOWN_KEYS = ["temp", "pressure", "light", "wind", "rain", "solunar"]
 COMPASS_POINTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+HEAT_PENALTY_SLOPES = {
+    "high": 18.0,    # Cold/cool-water fish (trout, pike): steep hypoxia/thermal stress
+    "medium": 14.5,  # Moderate tolerance (zander, barbel, boga)
+    "low": 12.0,     # Warm-water tolerant (black bass, carp, crucian carp)
+}
 
 # Reference New Moon epoch (2000-01-06 18:14 UTC) and synodic month length in days
 SYNODIC_MONTH = 29.530588853
@@ -214,7 +219,7 @@ def estimate_water_temps(
     """
     half_life_hours = 72.0 if water_type == "river" else 144.0
     alpha = 1.0 - math.pow(0.5, 1.0 / half_life_hours)
-    diurnal_amp = 0.8 if water_type == "river" else 0.4
+    diurnal_amp = 0.6 if water_type == "river" else 0.35
 
     # Seed EMA with the average of the first 24 available readings
     initial_vals = [t for t in temps[:24] if t is not None]
@@ -289,20 +294,41 @@ def evaluate_season_status(
     }
 
 
+def validate_species_profiles(species_profiles: dict[str, Any]) -> None:
+    """Assert that every species profile has all required weights summing to 1.0."""
+    for species_id, profile in species_profiles.items():
+        weights = profile.get("weights", {})
+        missing = [k for k in BREAKDOWN_KEYS if k not in weights]
+        if missing:
+            raise ValueError(f"Species '{species_id}' missing weight keys: {missing}")
+        total = sum(float(weights[k]) for k in BREAKDOWN_KEYS)
+        if not math.isclose(total, 1.0, abs_tol=1e-6):
+            raise ValueError(
+                f"Species '{species_id}' weights must sum to 1.0 (got {total:.4f})"
+            )
+
+
 def score_temperature(
     water_temp: float,
     water_temp_trend_3d: float,
     profile: dict[str, Any],
 ) -> float:
-    """Score estimated water temperature (0-100) with 3-day warming/cooling trend."""
+    """Score estimated water temperature (0-100) with asymmetric heat-stress penalty."""
     t_min = profile["opt_temp_min"]
     t_max = profile["opt_temp_max"]
 
     if t_min <= water_temp <= t_max:
         base = 100.0
+    elif water_temp < t_min:
+        # Gentler cold-water metabolic slowdown below opt_temp_min
+        cold_dist = t_min - water_temp
+        base = max(10.0, 100.0 - (cold_dist * 8.5))
     else:
-        dist = min(abs(water_temp - t_min), abs(water_temp - t_max))
-        base = max(10.0, 100.0 - (dist * 9.5))
+        # Steeper asymmetric thermal / low-oxygen stress above opt_temp_max
+        heat_dist = water_temp - t_max
+        sensitivity = profile.get("heat_sensitivity", "medium")
+        heat_slope = HEAT_PENALTY_SLOPES.get(sensitivity, 14.5)
+        base = max(0.0, 100.0 - (heat_dist * heat_slope))
 
     # Multi-day warming trend triggers feeding in cool water; cold snaps cause slowdown
     trend_adj = 0.0
@@ -357,26 +383,34 @@ def score_light(
     """Score light conditions using actual sunrise/sunset phase and cloud cover."""
     is_golden = light_phase in ("dawn", "dusk")
     if profile["prefers_low_light"]:
+        # Low-light predators (zander, pike, trout): peak strongly at dawn/dusk,
+        # active at night/overcast, penalized under bright clear midday sun.
         if is_golden:
-            return 95.0
+            return 98.0
         if light_phase == "night":
-            return 72.0
-        return min(100.0, 30.0 + (cloud_cover * 0.7))
+            return 80.0
+        return min(84.0, 22.0 + (cloud_cover * 0.62))
 
+    # Diurnal / sight-tolerant species (bass, carp, barbel, boga, crucian carp):
+    # strong daytime feeding with gentle boost at golden hours & light cloud cover.
     if is_golden:
-        return 85.0
+        return 94.0
     if light_phase == "night":
         return 35.0
-    return max(40.0, 90.0 - (cloud_cover * 0.3))
+    if cloud_cover <= 45.0:
+        return 82.0 + (cloud_cover / 45.0) * 6.0  # 82 -> 88
+    return 88.0 - ((cloud_cover - 45.0) / 55.0) * 14.0  # 88 -> 74
 
 
 def score_wind(wind_kmh: float) -> float:
-    """Score wind speed (light chop helps; calm is fair; strong wind hurts)."""
-    if 5.0 <= wind_kmh <= 18.0:
-        return 95.0
-    if wind_kmh < 5.0:
-        return 72.0
-    return max(20.0, 100.0 - ((wind_kmh - 18.0) * 4.0))
+    """Score wind speed: steady 8-22 km/h chop maximizes oxygenation & ambush cover."""
+    if 8.0 <= wind_kmh <= 22.0:
+        return 96.0
+    if 4.0 <= wind_kmh < 8.0:
+        return 82.0
+    if wind_kmh < 4.0:
+        return 66.0
+    return max(15.0, 96.0 - ((wind_kmh - 22.0) * 3.5))
 
 
 def score_rain(
@@ -386,14 +420,14 @@ def score_rain(
     profile: dict[str, Any],
 ) -> float:
     """Score current precipitation and 48-hour river/reservoir runoff turbidity."""
-    if 0.1 <= precip_mm <= 2.0:
-        base = 95.0 if profile["prefers_low_light"] else 86.0
+    if 0.1 <= precip_mm <= 3.5:
+        base = 95.0 if (water_type == "river" or profile["prefers_low_light"]) else 88.0
     elif precip_mm < 0.1:
         base = 76.0
-    elif precip_mm <= 5.0:
+    elif precip_mm <= 6.5:
         base = 64.0
     else:
-        base = 35.0
+        base = 32.0
 
     # Runoff / turbidity adjustment (rivers muddy much faster than reservoirs)
     is_predator = profile.get("category") != "non_predator"
@@ -646,6 +680,7 @@ def generate_forecast(
     past_days = int(settings.get("past_days", 7))
     golden_window_minutes = int(settings.get("golden_hour_window_minutes", 90))
     species_profiles = config["species_profiles"]
+    validate_species_profiles(species_profiles)
 
     spots = config["spots"]
     spot_forecasts: list[dict[str, Any]] = []
@@ -677,7 +712,7 @@ def generate_forecast(
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "timezone": tz_name,
         "source": "Open-Meteo + Solunar",
-        "model_version": 2,
+        "model_version": 3,
         "breakdown_keys": BREAKDOWN_KEYS,
         "species_profiles": species_profiles,
         "spots": spot_forecasts,
