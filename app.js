@@ -16,8 +16,14 @@
       loadError:
         "Could not load data/forecast.json. Serve this folder over HTTP (e.g. python -m http.server) and reload.",
       updated: (str) => `Updated ${str}`,
+      allSpecies: "All Species",
       predators: "Predators",
       nonPredators: "Non-Predators",
+      speciesAtSpot: "Species at This Spot",
+      activeOfTotal: (active, total) => `${active}/${total} active`,
+      tapToFocus: "Click to inspect",
+      seasonClosedShort: "Closed",
+      seasonAdvisoryShort: "Season?",
       topSpots: "Top Spots",
       centerMap: "Center",
       now: "Now",
@@ -130,8 +136,14 @@
       loadError:
         "Não foi possível carregar data/forecast.json. Sirva esta pasta via HTTP (ex: python -m http.server) e recarregue.",
       updated: (str) => `Atualizado ${str}`,
+      allSpecies: "Todas",
       predators: "Predadores",
       nonPredators: "Não-Predadores",
+      speciesAtSpot: "Espécies Neste Local",
+      activeOfTotal: (active, total) => `${active}/${total} ativas`,
+      tapToFocus: "Clique para detalhar",
+      seasonClosedShort: "Defeso",
+      seasonAdvisoryShort: "Defeso?",
       topSpots: "Melhores Locais",
       centerMap: "Centrar",
       now: "Agora",
@@ -270,7 +282,8 @@
     lang: loadInitialLang(),
     favorites: loadFavorites(),
     forecast: null,
-    selectedSpecies: "black_bass",
+    selectedSpecies: "all", // "all" | speciesId
+    focusedSpecies: null, // panel-level focused species override
     selectedSpotId: null,
     selectedDay: "now", // "now" | "YYYY-MM-DD"
     dayTimeMode: "peak", // "peak" | "hour" (used when selectedDay !== "now")
@@ -556,8 +569,95 @@
     return true;
   }
 
+  function getOpenCandidateSpecies(spot, dateStr) {
+    const profiles = state.forecast.species_profiles || {};
+    const strictlyOpen = spot.species.filter(
+      (id) => evaluateSeasonForDate(dateStr, spot.type, profiles[id]).status === "open"
+    );
+    if (strictlyOpen.length > 0) return strictlyOpen;
+
+    const notClosed = spot.species.filter(
+      (id) => evaluateSeasonForDate(dateStr, spot.type, profiles[id]).status !== "closed"
+    );
+    return notClosed.length > 0 ? notClosed : spot.species;
+  }
+
+  function evaluateAllSpeciesAtHour(spot, hour) {
+    const totalSpecies = spot.species.length;
+    if (!hour || totalSpecies === 0) {
+      return { score: null, bestSpeciesId: null, activeCount: 0, totalSpecies };
+    }
+
+    const dateStr = hour.time.slice(0, 10);
+    const candidates = getOpenCandidateSpecies(spot, dateStr);
+
+    let bestScore = null;
+    let bestSpeciesId = null;
+    let activeCount = 0;
+
+    candidates.forEach((id) => {
+      const s = hour.scores?.[id];
+      if (s === null || s === undefined) return;
+      if (s >= 70) activeCount += 1;
+      if (bestScore === null || s > bestScore) {
+        bestScore = s;
+        bestSpeciesId = id;
+      }
+    });
+
+    return { score: bestScore, bestSpeciesId, activeCount, totalSpecies };
+  }
+
   function getActiveHourForSpot(spot, speciesId) {
     const tz = state.forecast.timezone || "Europe/Lisbon";
+    const totalSpecies = spot.species.length;
+
+    if (speciesId === "all") {
+      if (state.selectedDay === "now") {
+        const idx = findCurrentHourIndex(spot.hourly, tz);
+        const hour = idx !== -1 ? spot.hourly[idx] : spot.hourly[0];
+        const summary = evaluateAllSpeciesAtHour(spot, hour);
+        return {
+          hour,
+          ...summary,
+          badgeSub: summary.score !== null ? `${summary.activeCount}/${totalSpecies}` : "",
+        };
+      }
+
+      const dayHours = spot.hourly.filter((h) => h.time.startsWith(state.selectedDay));
+      if (dayHours.length === 0) {
+        const fallback = spot.hourly[0];
+        const summary = evaluateAllSpeciesAtHour(spot, fallback);
+        return { hour: fallback, ...summary, badgeSub: "" };
+      }
+
+      if (state.dayTimeMode === "peak") {
+        let bestHour = dayHours[0];
+        let bestSummary = evaluateAllSpeciesAtHour(spot, bestHour);
+        dayHours.forEach((h) => {
+          const sum = evaluateAllSpeciesAtHour(spot, h);
+          if ((sum.score ?? -1) > (bestSummary.score ?? -1)) {
+            bestHour = h;
+            bestSummary = sum;
+          }
+        });
+        return {
+          hour: bestHour,
+          ...bestSummary,
+          badgeSub: bestSummary.score !== null ? `${bestHour.time.slice(11, 13)}h` : "",
+        };
+      }
+
+      const hh = String(state.selectedHourNum).padStart(2, "0");
+      const exact = dayHours.find((h) => h.time.slice(11, 13) === hh) || dayHours[0];
+      const summary = evaluateAllSpeciesAtHour(spot, exact);
+      return {
+        hour: exact,
+        ...summary,
+        badgeSub: summary.score !== null ? `${summary.activeCount}/${totalSpecies}` : "",
+      };
+    }
+
     const hasSpecies = spot.species.includes(speciesId);
 
     if (state.selectedDay === "now") {
@@ -566,6 +666,9 @@
       return {
         hour,
         score: hasSpecies && hour ? hour.scores[speciesId] : null,
+        bestSpeciesId: hasSpecies ? speciesId : null,
+        activeCount: null,
+        totalSpecies,
         badgeSub: "",
       };
     }
@@ -576,6 +679,9 @@
       return {
         hour: fallback,
         score: hasSpecies && fallback ? fallback.scores[speciesId] : null,
+        bestSpeciesId: hasSpecies ? speciesId : null,
+        activeCount: null,
+        totalSpecies,
         badgeSub: "",
       };
     }
@@ -583,7 +689,14 @@
     if (state.dayTimeMode === "peak") {
       if (!hasSpecies) {
         const noon = dayHours.find((h) => h.time.endsWith("T12:00")) || dayHours[0];
-        return { hour: noon, score: null, badgeSub: "" };
+        return {
+          hour: noon,
+          score: null,
+          bestSpeciesId: null,
+          activeCount: null,
+          totalSpecies,
+          badgeSub: "",
+        };
       }
       let best = dayHours[0];
       dayHours.forEach((h) => {
@@ -592,6 +705,9 @@
       return {
         hour: best,
         score: best.scores[speciesId],
+        bestSpeciesId: speciesId,
+        activeCount: null,
+        totalSpecies,
         badgeSub: `${best.time.slice(11, 13)}h`,
       };
     }
@@ -602,6 +718,9 @@
     return {
       hour: exact,
       score: hasSpecies ? exact.scores[speciesId] : null,
+      bestSpeciesId: hasSpecies ? speciesId : null,
+      activeCount: null,
+      totalSpecies,
       badgeSub: "",
     };
   }
@@ -815,12 +934,28 @@
     const profiles = state.forecast.species_profiles || {};
     const speciesIds = Object.keys(profiles);
 
-    if (!speciesIds.includes(state.selectedSpecies) && speciesIds.length > 0) {
-      state.selectedSpecies = speciesIds[0];
+    if (
+      state.selectedSpecies !== "all" &&
+      !speciesIds.includes(state.selectedSpecies)
+    ) {
+      state.selectedSpecies = "all";
     }
 
     const predators = speciesIds.filter((id) => profiles[id].category !== "non_predator");
     const nonPredators = speciesIds.filter((id) => profiles[id].category === "non_predator");
+
+    const allActive = state.selectedSpecies === "all";
+    const allBtnHtml = `
+      <button
+        type="button"
+        class="species-btn species-btn-all ${allActive ? "active" : ""}"
+        data-species="all"
+        aria-pressed="${allActive}"
+      >
+        ${escapeHtml(t().allSpecies)}
+      </button>
+      <span class="species-divider" aria-hidden="true"></span>
+    `;
 
     const renderGroup = (ids, label) => {
       if (ids.length === 0) return "";
@@ -850,6 +985,7 @@
     };
 
     els.speciesSelector.innerHTML =
+      allBtnHtml +
       renderGroup(predators, t().predators) +
       (predators.length && nonPredators.length
         ? '<span class="species-divider" aria-hidden="true"></span>'
@@ -969,8 +1105,14 @@
   }
 
   function setSelectedSpecies(speciesId) {
-    if (!state.forecast?.species_profiles?.[speciesId]) return;
+    if (
+      speciesId !== "all" &&
+      !state.forecast?.species_profiles?.[speciesId]
+    ) {
+      return;
+    }
     state.selectedSpecies = speciesId;
+    state.focusedSpecies = null;
 
     els.speciesSelector.querySelectorAll(".species-btn").forEach((btn) => {
       const isActive = btn.dataset.species === speciesId;
@@ -1044,8 +1186,11 @@
 
   function renderLeaderboard() {
     if (!state.forecast) return;
-    const profile = state.forecast.species_profiles[state.selectedSpecies];
-    const speciesName = getSpeciesDisplayName(profile, true);
+    const isAllMode = state.selectedSpecies === "all";
+    const profiles = state.forecast.species_profiles || {};
+    const speciesLabel = isAllMode
+      ? t().allSpecies
+      : getSpeciesDisplayName(profiles[state.selectedSpecies], true);
     const days = state.forecast.spots?.[0]?.daily || [];
     const dayIdx = days.findIndex((d) => d.date === state.selectedDay);
     const timeLabel =
@@ -1055,7 +1200,7 @@
           ? `${formatDayLabel(state.selectedDay, dayIdx)} · ${t().peakShort}`
           : `${formatDayLabel(state.selectedDay, dayIdx)} · ${String(state.selectedHourNum).padStart(2, "0")}:00`;
 
-    els.leaderboardSubtitle.textContent = `${speciesName} · ${timeLabel}`;
+    els.leaderboardSubtitle.textContent = `${speciesLabel} · ${timeLabel}`;
 
     const spots = (state.forecast.spots || []).filter(spotMatchesFilter);
     if (spots.length === 0) {
@@ -1072,26 +1217,41 @@
           spot,
           score: active.score,
           hour: active.hour,
+          bestSpeciesId: active.bestSpeciesId,
+          activeCount: active.activeCount,
+          totalSpecies: active.totalSpecies,
           isFav: state.favorites.has(spot.id),
         };
       })
       .sort((a, b) => {
-        // Favorites first only when score ties, otherwise highest score first
+        // Highest score first, then active species count in "all" mode, then favorites
         const sa = a.score ?? -1;
         const sb = b.score ?? -1;
         if (sb !== sa) return sb - sa;
+        if (isAllMode && (b.activeCount ?? 0) !== (a.activeCount ?? 0)) {
+          return (b.activeCount ?? 0) - (a.activeCount ?? 0);
+        }
         return (b.isFav ? 1 : 0) - (a.isFav ? 1 : 0);
       });
 
     els.leaderboardBody.innerHTML = ranked
       .map((entry, idx) => {
-        const { spot, score, hour, isFav } = entry;
+        const { spot, score, hour, bestSpeciesId, activeCount, totalSpecies, isFav } = entry;
         const scoreCls = getScoreClass(score);
         const typeLabel = spot.type === "river" ? t().river : t().reservoir;
         const wt = (hour?.water_temp_c ?? hour?.temp_c ?? 0).toFixed(1);
         const wind = `${Math.round(hour?.wind_kmh ?? 0)}km/h${hour?.wind_dir && hour.wind_dir !== "--" ? " " + hour.wind_dir : ""}`;
         const timeStr = hour ? hour.time.slice(11, 16) : "--:--";
         const isActive = spot.id === state.selectedSpotId;
+
+        const topSpeciesName =
+          isAllMode && bestSpeciesId && profiles[bestSpeciesId]
+            ? getSpeciesDisplayName(profiles[bestSpeciesId], true)
+            : "";
+        const allModeMeta =
+          isAllMode && topSpeciesName
+            ? `<span class="lb-top-species">${escapeHtml(topSpeciesName)} · ${escapeHtml(t().activeOfTotal(activeCount ?? 0, totalSpecies))}</span>`
+            : "";
 
         return `
           <button type="button" class="lb-card ${isActive ? "active" : ""}" data-lb-spot="${escapeHtml(spot.id)}">
@@ -1102,6 +1262,7 @@
                 ${isFav ? '<span class="lb-fav-star" aria-hidden="true">★</span>' : ""}
               </div>
               <div class="lb-meta">
+                ${allModeMeta}
                 <span>${escapeHtml(typeLabel)}</span>
                 <span>· ${timeStr}</span>
                 <span>· H₂O ${wt}°</span>
@@ -1142,6 +1303,7 @@
   function selectSpot(spotId) {
     state.selectedSpotId = spotId;
     state.inspectedHourTime = null;
+    state.focusedSpecies = null;
     renderMarkers();
     renderDetailPanel(spotId);
     openDetailPanel();
@@ -1179,6 +1341,7 @@
   function closeDetailPanel() {
     state.selectedSpotId = null;
     state.inspectedHourTime = null;
+    state.focusedSpecies = null;
     els.detailPanel.classList.remove("open");
     els.detailPanel.setAttribute("aria-hidden", "true");
     els.app.classList.remove("detail-open");
@@ -1245,14 +1408,72 @@
     `;
   }
 
+  function renderSpotSpeciesSection(spot, displayHour, activeDate, focusedSpeciesId) {
+    const tr = t();
+    const profiles = state.forecast.species_profiles || {};
+    if (!spot.species || spot.species.length === 0) return "";
+
+    const rows = spot.species
+      .map((id) => {
+        const profile = profiles[id];
+        const score = displayHour.scores?.[id] ?? null;
+        const season = evaluateSeasonForDate(activeDate, spot.type, profile);
+        return { id, profile, score, season };
+      })
+      .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+
+    const openSummary = evaluateAllSpeciesAtHour(spot, displayHour);
+
+    const rowsHtml = rows
+      .map(({ id, profile, score, season }) => {
+        const isFocused = id === focusedSpeciesId;
+        const scoreCls = getScoreClass(score);
+        const name = getSpeciesDisplayName(profile, true);
+        const seasonTag =
+          season.status === "closed"
+            ? `<span class="sp-season-tag sp-season-closed">${escapeHtml(tr.seasonClosedShort)}</span>`
+            : season.status === "advisory"
+              ? `<span class="sp-season-tag sp-season-advisory">${escapeHtml(tr.seasonAdvisoryShort)}</span>`
+              : "";
+
+        return `
+          <button
+            type="button"
+            class="spot-species-row ${isFocused ? "focused" : ""}"
+            data-focus-species="${escapeHtml(id)}"
+            aria-pressed="${isFocused}"
+          >
+            <div class="sp-row-name-wrap">
+              <span class="sp-row-name">${escapeHtml(name)}</span>
+              ${seasonTag}
+            </div>
+            <div class="sp-row-bar-track" aria-hidden="true">
+              <div class="sp-row-bar-fill ${scoreCls}" style="width: ${Math.max(4, score ?? 0)}%"></div>
+            </div>
+            <span class="score-pill ${scoreCls}">${score !== null ? score : "—"}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    return `
+      <section class="spot-species-card">
+        <h3 class="section-heading">
+          <span>${escapeHtml(tr.speciesAtSpot)}</span>
+          <span>${escapeHtml(tr.activeOfTotal(openSummary.activeCount, openSummary.totalSpecies))} · ${escapeHtml(tr.tapToFocus)}</span>
+        </h3>
+        <div class="spot-species-list">${rowsHtml}</div>
+      </section>
+    `;
+  }
+
   function renderDetailPanel(spotId) {
     const spot = state.forecast.spots.find((s) => s.id === spotId);
     if (!spot) return;
 
     const tr = t();
     const tz = state.forecast.timezone || "Europe/Lisbon";
-    const profile = state.forecast.species_profiles[state.selectedSpecies];
-    const hasSpecies = spot.species.includes(state.selectedSpecies);
+    const profiles = state.forecast.species_profiles || {};
 
     // Determine timeline slice (next 24h when "now", or full 24h of selected day)
     let timelineHours = [];
@@ -1274,8 +1495,27 @@
     if (!displayHour) return;
 
     const activeDate = displayHour.time.slice(0, 10);
+
+    // Resolve panel-level focused species:
+    // - If user clicked a species row inside this panel, honor state.focusedSpecies
+    // - Else if global selectedSpecies is a specific species, focus that species
+    // - Else ("all" mode), auto-focus the highest-scoring open-season species at displayHour
+    let focusedSpeciesId = state.focusedSpecies;
+    if (!focusedSpeciesId || !profiles[focusedSpeciesId]) {
+      if (state.selectedSpecies !== "all") {
+        focusedSpeciesId = state.selectedSpecies;
+      } else {
+        const allEval = evaluateAllSpeciesAtHour(spot, displayHour);
+        focusedSpeciesId = allEval.bestSpeciesId || spot.species[0];
+      }
+    }
+
+    const profile = profiles[focusedSpeciesId];
+    if (!profile) return;
+    const hasSpecies = spot.species.includes(focusedSpeciesId);
+
     const dayInfo = spot.daily.find((d) => d.date === activeDate) || spot.daily[0];
-    const currentScore = hasSpecies ? displayHour.scores[state.selectedSpecies] : null;
+    const currentScore = hasSpecies ? displayHour.scores[focusedSpeciesId] : null;
     const scoreClass = getScoreClass(currentScore);
     const isGoldenNow =
       displayHour.light_phase === "dawn" || displayHour.light_phase === "dusk";
@@ -1287,11 +1527,11 @@
     els.spotMapsLink.textContent = `${spot.lat.toFixed(3)}, ${spot.lon.toFixed(3)} ↗`;
     updateFavoriteButton(spot.id);
 
-    // Best hour in visible timeline
+    // Best hour in visible timeline for the focused species
     let bestInSlice = null;
     if (hasSpecies) {
       timelineHours.forEach((h) => {
-        const s = h.scores[state.selectedSpecies];
+        const s = h.scores[focusedSpeciesId];
         if (bestInSlice === null || s > bestInSlice.score) {
           bestInSlice = { time: h.time, score: s };
         }
@@ -1330,7 +1570,7 @@
       "solunar",
     ];
     const currentBreakdown = hasSpecies
-      ? displayHour.breakdowns?.[state.selectedSpecies]
+      ? displayHour.breakdowns?.[focusedSpeciesId]
       : null;
 
     let html = "";
@@ -1343,6 +1583,9 @@
         </div>
       `;
     }
+
+    // Spot-First overview: ALL species at this spot ranked highest -> lowest
+    html += renderSpotSpeciesSection(spot, displayHour, activeDate, focusedSpeciesId);
 
     html += `
       <section class="hero-card">
@@ -1380,8 +1623,8 @@
     if (!hasSpecies) {
       const availableBtns = spot.species
         .map((id) => {
-          const name = getSpeciesDisplayName(state.forecast.species_profiles[id], true);
-          return `<button type="button" class="quick-species-btn" data-switch-species="${escapeHtml(id)}">${escapeHtml(tr.viewSpecies(name))}</button>`;
+          const name = getSpeciesDisplayName(profiles[id], true);
+          return `<button type="button" class="quick-species-btn" data-focus-species="${escapeHtml(id)}">${escapeHtml(tr.viewSpecies(name))}</button>`;
         })
         .join("");
 
@@ -1465,7 +1708,7 @@
 
       const sparkBars = timelineHours
         .map((h) => {
-          const s = h.scores[state.selectedSpecies];
+          const s = h.scores[focusedSpeciesId];
           const cls = getScoreClass(s);
           const isPeak = s >= peakThreshold && s === bestInSlice.score;
           const isInspected = h.time === displayHour.time;
@@ -1479,7 +1722,7 @@
 
       const rows = timelineHours
         .map((h, idx) => {
-          const s = h.scores[state.selectedSpecies];
+          const s = h.scores[focusedSpeciesId];
           const cls = getScoreClass(s);
           const isGolden = h.light_phase === "dawn" || h.light_phase === "dusk";
           const isBest = s >= peakThreshold && s >= bestInSlice.score - 2;
@@ -1562,9 +1805,13 @@
 
     els.panelBody.innerHTML = html;
 
-    // Bind interactive controls inside panel
-    els.panelBody.querySelectorAll("[data-switch-species]").forEach((btn) => {
-      btn.addEventListener("click", () => setSelectedSpecies(btn.dataset.switchSpecies));
+    // Clicking any species row inside the spot panel switches focused species
+    // for this spot only, without leaving "all" mode on the map.
+    els.panelBody.querySelectorAll("[data-focus-species]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.focusedSpecies = btn.dataset.focusSpecies;
+        renderDetailPanel(spotId);
+      });
     });
 
     els.panelBody.querySelectorAll("[data-inspect-hour]").forEach((el) => {

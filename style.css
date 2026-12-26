@@ -209,6 +209,12 @@ body {
   box-shadow: 0 2px 10px rgba(45, 212, 191, 0.35);
 }
 
+.species-btn-all {
+  font-weight: 700;
+  border-color: rgba(45, 212, 191, 0.4);
+  color: #ccfbf1;
+}
+
 /* Language Toggle */
 .lang-toggle {
   display: inline-flex;
@@ -922,7 +928,14 @@ body {
   margin-top: 3px;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px 6px;
+}
+
+.lb-top-species {
+  width: 100%;
+  color: #99f6e4;
+  font-weight: 600;
+  font-size: 0.72rem;
 }
 
 .lb-score {
@@ -983,6 +996,105 @@ body {
   background: var(--accent);
   color: #042f2e;
 }
+
+/* Spot-First: Species at This Spot Overview Card */
+.spot-species-card {
+  padding: 12px 12px 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+}
+
+.spot-species-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.spot-species-row {
+  appearance: none;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(112px, 1.35fr) minmax(56px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: rgba(15, 23, 42, 0.45);
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.spot-species-row:hover {
+  background: rgba(51, 65, 85, 0.55);
+  border-color: var(--border-strong);
+}
+
+.spot-species-row.focused {
+  background: var(--accent-soft);
+  border-color: rgba(45, 212, 191, 0.55);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.sp-row-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sp-row-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-season-tag {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.sp-season-closed {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.48);
+}
+
+.sp-season-advisory {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.sp-row-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.sp-row-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.sp-row-bar-fill.score-high { background: var(--score-high); }
+.sp-row-bar-fill.score-mid  { background: var(--score-mid); }
+.sp-row-bar-fill.score-low  { background: var(--score-low); }
+.sp-row-bar-fill.score-na   { background: var(--score-na); }
 
 .hero-card {
   display: flex;
