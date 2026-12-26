@@ -38,6 +38,30 @@
       sortScore: "Best Score",
       sortSpecies: "Most Species",
       sortNearest: "Nearest",
+      compareOptimal: "Compare / Optimal",
+      matrixTitle: "Species × Location Matrix",
+      matrixSpotsCount: (n) => `${n} spot${n === 1 ? "" : "s"}`,
+      optLocationKicker: "Optimal Location (Variety + Score)",
+      optCatchKicker: "Optimal Catch (Top Single Score)",
+      goToSpot: "Go to Spot →",
+      scopeLabel: "Scope",
+      scopeAll: "All Portugal",
+      scopeNearMe: "Near Me",
+      scopeNearSpot: (name) => `Near ${name}`,
+      radiusLabel: "Radius",
+      radiusAll: "All",
+      speciesCatLabel: "Species",
+      sortLabel: "Sort",
+      mxSortOptimal: "Optimal",
+      mxSortCatch: "Top Catch",
+      mxSortActive: "Active",
+      mxSortDist: "Distance",
+      mxColSpot: "Spot",
+      mxColOptimal: "Optimal",
+      mxColActive: "Active",
+      mxEmpty: "No spots match these filters. Try widening the radius or changing filters.",
+      mxClosedTip: "Closed season",
+      mxAdvisoryTip: "Check local closed season",
       topSpots: "Top Spots",
       centerMap: "Center",
       now: "Now",
@@ -172,6 +196,30 @@
       sortScore: "Melhor Score",
       sortSpecies: "Mais Espécies",
       sortNearest: "Mais Próximo",
+      compareOptimal: "Comparar / Ótimo",
+      matrixTitle: "Matriz Espécies × Locais",
+      matrixSpotsCount: (n) => `${n} loca${n === 1 ? "l" : "is"}`,
+      optLocationKicker: "Local Ótimo (Variedade + Score)",
+      optCatchKicker: "Melhor Captura (Score Máximo)",
+      goToSpot: "Ir para Local →",
+      scopeLabel: "Área",
+      scopeAll: "Todo Portugal",
+      scopeNearMe: "Perto de Mim",
+      scopeNearSpot: (name) => `Perto de ${name}`,
+      radiusLabel: "Raio",
+      radiusAll: "Todos",
+      speciesCatLabel: "Espécies",
+      sortLabel: "Ordenar",
+      mxSortOptimal: "Ótimo",
+      mxSortCatch: "Melhor Peixe",
+      mxSortActive: "Ativas",
+      mxSortDist: "Distância",
+      mxColSpot: "Local",
+      mxColOptimal: "Ótimo",
+      mxColActive: "Ativas",
+      mxEmpty: "Nenhum local corresponde a estes filtros. Tente aumentar o raio ou alterar os filtros.",
+      mxClosedTip: "Período de defeso",
+      mxAdvisoryTip: "Confirmar defeso local",
       topSpots: "Melhores Locais",
       centerMap: "Centrar",
       now: "Agora",
@@ -313,6 +361,7 @@
     selectedSpecies: "all", // "all" | speciesId
     focusedSpecies: null, // panel-level focused species override
     selectedSpotId: null,
+    lastSelectedSpotId: null,
     selectedDay: "now", // "now" | "YYYY-MM-DD"
     dayTimeMode: "peak", // "peak" | "hour" (used when selectedDay !== "now")
     selectedHourNum: 12, // 0..23
@@ -325,6 +374,12 @@
     geoStatus: "idle", // "idle" | "loading" | "active" | "error"
     geoMessage: "",
     leaderboardOpen: false,
+    matrixOpen: false,
+    matrixScope: "all", // "all" | "near_me" | "near_spot"
+    matrixRadiusKm: 50, // 30 | 50 | 100 | 0 (All)
+    matrixCategory: "all", // "all" | "predator" | "non_predator"
+    matrixSortKey: "optimal", // "optimal" | "catch" | "active" | "distance" | speciesId
+    matrixSortDir: "desc", // "desc" | "asc"
     map: null,
     clusterGroup: null,
     layerControl: null,
@@ -354,6 +409,17 @@
     fitSpotsBtn: document.getElementById("fit-spots-btn"),
     leaderboardToggleBtn: document.getElementById("leaderboard-toggle-btn"),
     leaderboardBtnLabel: document.getElementById("leaderboard-btn-label"),
+    matrixToggleBtn: document.getElementById("matrix-toggle-btn"),
+    matrixBtnLabel: document.getElementById("matrix-btn-label"),
+    matrixModal: document.getElementById("matrix-modal"),
+    matrixBackdrop: document.getElementById("matrix-backdrop"),
+    closeMatrixBtn: document.getElementById("close-matrix-btn"),
+    matrixTitle: document.getElementById("matrix-title"),
+    matrixTimeBadge: document.getElementById("matrix-time-badge"),
+    matrixCountBadge: document.getElementById("matrix-count-badge"),
+    matrixSummary: document.getElementById("matrix-summary"),
+    matrixControls: document.getElementById("matrix-controls"),
+    matrixTableWrap: document.getElementById("matrix-table-wrap"),
     leaderboardPanel: document.getElementById("leaderboard-panel"),
     leaderboardHandle: document.getElementById("leaderboard-handle"),
     leaderboardTitle: document.getElementById("leaderboard-title"),
@@ -690,11 +756,13 @@
         renderGeoControls();
         renderLeaderboardSortPills();
         if (state.leaderboardOpen) renderLeaderboard();
+        if (state.matrixOpen) renderMatrix();
       },
       () => {
         state.geoStatus = "error";
         state.geoMessage = t().geoDenied;
         renderGeoControls();
+        if (state.matrixOpen) renderMatrix();
       },
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
     );
@@ -1059,6 +1127,8 @@
     const tr = t();
     els.leaderboardBtnLabel.textContent = tr.topSpots;
     els.leaderboardTitle.textContent = tr.topSpots;
+    if (els.matrixBtnLabel) els.matrixBtnLabel.textContent = tr.compareOptimal;
+    if (els.matrixTitle) els.matrixTitle.textContent = tr.matrixTitle;
     els.fitSpotsBtn.textContent = tr.centerMap;
     els.peakModeBtn.textContent = tr.peakWindow;
     renderGeoControls();
@@ -1313,6 +1383,7 @@
     renderMarkers();
     if (state.leaderboardOpen) renderLeaderboard();
     if (state.selectedSpotId) renderDetailPanel(state.selectedSpotId);
+    if (state.matrixOpen) renderMatrix();
   }
 
   function setSelectedSpecies(speciesId) {
@@ -1346,6 +1417,7 @@
     renderMarkers();
     if (state.leaderboardOpen) renderLeaderboard();
     if (state.selectedSpotId) renderDetailPanel(state.selectedSpotId);
+    if (state.matrixOpen) renderMatrix();
   }
 
   function setWaterFilter(filterId) {
@@ -1353,6 +1425,7 @@
     renderFilterPills();
     renderMarkers();
     if (state.leaderboardOpen) renderLeaderboard();
+    if (state.matrixOpen) renderMatrix();
   }
 
   function toggleFavorite(spotId) {
@@ -1540,10 +1613,11 @@
     }, 220);
   }
 
-  function selectSpot(spotId) {
+  function selectSpot(spotId, focusSpeciesId = null) {
     state.selectedSpotId = spotId;
+    state.lastSelectedSpotId = spotId;
     state.inspectedHourTime = null;
-    state.focusedSpecies = null;
+    state.focusedSpecies = focusSpeciesId;
     renderMarkers();
     renderDetailPanel(spotId);
     openDetailPanel();
@@ -2235,6 +2309,577 @@
     }
   }
 
+  /* -------------------- Species × Location Matrix Modal -------------------- */
+
+  function getActiveTimeLabel() {
+    if (state.selectedDay === "now") return t().now;
+    const days = state.forecast?.spots?.[0]?.daily || [];
+    const dayIdx = days.findIndex((d) => d.date === state.selectedDay);
+    const dayLabel = formatDayLabel(state.selectedDay, dayIdx);
+    return state.dayTimeMode === "peak"
+      ? `${dayLabel} · ${t().peakShort}`
+      : `${dayLabel} · ${String(state.selectedHourNum).padStart(2, "0")}:00`;
+  }
+
+  function openMatrixModal() {
+    if (!state.forecast) return;
+    state.matrixOpen = true;
+    els.matrixModal.hidden = false;
+    els.matrixToggleBtn.classList.add("active");
+    els.matrixToggleBtn.setAttribute("aria-expanded", "true");
+    renderMatrix();
+  }
+
+  function closeMatrixModal() {
+    state.matrixOpen = false;
+    els.matrixModal.hidden = true;
+    els.matrixToggleBtn.classList.remove("active");
+    els.matrixToggleBtn.setAttribute("aria-expanded", "false");
+  }
+
+  function getMatrixRefPoint() {
+    if (state.matrixScope === "near_me" && state.userLocation) {
+      return { lat: state.userLocation.lat, lon: state.userLocation.lon };
+    }
+    if (state.matrixScope === "near_spot") {
+      const refId = state.selectedSpotId || state.lastSelectedSpotId;
+      const refSpot = state.forecast.spots.find((s) => s.id === refId);
+      if (refSpot) return { lat: refSpot.lat, lon: refSpot.lon, spot: refSpot };
+    }
+    return getReferencePoint();
+  }
+
+  function evaluateSpotForMatrix(spot, visibleSpeciesIds) {
+    const tz = state.forecast.timezone || "Europe/Lisbon";
+    const profiles = state.forecast.species_profiles || {};
+    const cells = {};
+
+    // Resolve hour(s) matching the bottom dock's active Day / Hour / Peak mode
+    let sharedHour = null;
+    let dayHours = null;
+    if (state.selectedDay === "now") {
+      const idx = findCurrentHourIndex(spot.hourly, tz);
+      sharedHour = idx !== -1 ? spot.hourly[idx] : spot.hourly[0];
+    } else {
+      dayHours = spot.hourly.filter((h) => h.time.startsWith(state.selectedDay));
+      if (state.dayTimeMode === "hour") {
+        const hh = String(state.selectedHourNum).padStart(2, "0");
+        sharedHour = dayHours.find((h) => h.time.slice(11, 13) === hh) || dayHours[0];
+      }
+    }
+
+    const openEntries = [];
+    let presentCount = 0;
+
+    visibleSpeciesIds.forEach((spId) => {
+      if (!spot.species.includes(spId)) {
+        cells[spId] = null;
+        return;
+      }
+      presentCount += 1;
+
+      let chosenHour = sharedHour;
+      if (!chosenHour && dayHours && dayHours.length > 0) {
+        // Peak mode for a selected day: each species gets its peak hour of that day
+        chosenHour = dayHours[0];
+        dayHours.forEach((h) => {
+          if ((h.scores?.[spId] ?? -1) > (chosenHour.scores?.[spId] ?? -1)) {
+            chosenHour = h;
+          }
+        });
+      }
+
+      const score = chosenHour?.scores?.[spId] ?? null;
+      const dateStr = chosenHour ? chosenHour.time.slice(0, 10) : state.selectedDay;
+      const season = evaluateSeasonForDate(dateStr, spot.type, profiles[spId]);
+      const cell = {
+        score,
+        time: chosenHour ? chosenHour.time.slice(11, 16) : "",
+        seasonStatus: season.status,
+      };
+      cells[spId] = cell;
+
+      if (score !== null && season.status !== "closed") {
+        openEntries.push({ spId, score, time: cell.time });
+      }
+    });
+
+    openEntries.sort((a, b) => b.score - a.score);
+    const bestOpen = openEntries[0] || null;
+    const top3 = openEntries.slice(0, 3);
+    const avgTop3 =
+      top3.length > 0
+        ? top3.reduce((acc, item) => acc + item.score, 0) / top3.length
+        : null;
+    const activeCount = openEntries.filter((e) => e.score >= 70).length;
+
+    return {
+      spot,
+      cells,
+      presentCount,
+      openEntries,
+      bestOpenScore: bestOpen ? bestOpen.score : null,
+      bestOpenSpeciesId: bestOpen ? bestOpen.spId : null,
+      bestOpenTime: bestOpen ? bestOpen.time : "",
+      avgTop3,
+      activeCount,
+    };
+  }
+
+  function renderMatrix() {
+    if (!state.forecast || !state.matrixOpen) return;
+    const tr = t();
+    const profiles = state.forecast.species_profiles || {};
+    const allSpeciesIds = Object.keys(profiles);
+
+    const visibleSpeciesIds = allSpeciesIds.filter((id) => {
+      if (state.matrixCategory === "predator") return profiles[id].category !== "non_predator";
+      if (state.matrixCategory === "non_predator") return profiles[id].category === "non_predator";
+      return true;
+    });
+
+    // Validate scope fallback if GPS / refSpot isn't available
+    const refSpotId = state.selectedSpotId || state.lastSelectedSpotId;
+    const refSpotObj = refSpotId
+      ? state.forecast.spots.find((s) => s.id === refSpotId)
+      : null;
+    if (state.matrixScope === "near_spot" && !refSpotObj) {
+      state.matrixScope = "all";
+    }
+    if (state.matrixScope === "near_me" && !state.userLocation) {
+      state.matrixScope = "all";
+    }
+
+    const refPoint = getMatrixRefPoint();
+    const isScopedRadius =
+      state.matrixScope !== "all" && state.matrixRadiusKm > 0 && refPoint;
+
+    // Filter spots by water/fav filter + optional geographic radius
+    let filteredSpots = (state.forecast.spots || []).filter(spotMatchesFilter);
+    if (isScopedRadius) {
+      filteredSpots = filteredSpots.filter(
+        (spot) =>
+          haversineKm(refPoint.lat, refPoint.lon, spot.lat, spot.lon) <=
+          state.matrixRadiusKm
+      );
+    }
+
+    // Evaluate all filtered rows
+    const rawRows = filteredSpots.map((spot) => {
+      const ev = evaluateSpotForMatrix(spot, visibleSpeciesIds);
+      const distKm = refPoint
+        ? haversineKm(refPoint.lat, refPoint.lon, spot.lat, spot.lon)
+        : null;
+      return { ...ev, distKm };
+    });
+
+    const maxSpecies = Math.max(
+      1,
+      ...rawRows.map((r) => r.presentCount || 0)
+    );
+
+    const rows = rawRows.map((r) => {
+      let optimalScore = null;
+      if (r.bestOpenScore !== null && r.avgTop3 !== null) {
+        const varietyPct = (r.activeCount / maxSpecies) * 100;
+        optimalScore = Math.round(
+          0.55 * r.avgTop3 + 0.30 * r.bestOpenScore + 0.15 * varietyPct
+        );
+      }
+      return { ...r, optimalScore };
+    });
+
+    // Extract instant recommendations: Optimal Location & Optimal Catch
+    let bestLocationRow = null;
+    let bestCatch = null;
+
+    rows.forEach((r) => {
+      if (r.optimalScore !== null) {
+        if (
+          !bestLocationRow ||
+          r.optimalScore > bestLocationRow.optimalScore ||
+          (r.optimalScore === bestLocationRow.optimalScore &&
+            r.activeCount > bestLocationRow.activeCount)
+        ) {
+          bestLocationRow = r;
+        }
+      }
+      if (r.bestOpenScore !== null) {
+        if (
+          !bestCatch ||
+          r.bestOpenScore > bestCatch.score ||
+          (r.bestOpenScore === bestCatch.score &&
+            (r.optimalScore ?? 0) > (bestCatch.row.optimalScore ?? 0))
+        ) {
+          bestCatch = {
+            row: r,
+            spot: r.spot,
+            speciesId: r.bestOpenSpeciesId,
+            score: r.bestOpenScore,
+            time: r.bestOpenTime,
+          };
+        }
+      }
+    });
+
+    // Sort rows according to active sort key & direction
+    const sortKey = state.matrixSortKey;
+    const dir = state.matrixSortDir === "asc" ? 1 : -1;
+
+    rows.sort((a, b) => {
+      if (sortKey === "distance") {
+        const da = a.distKm ?? 99999;
+        const db = b.distKm ?? 99999;
+        if (Math.abs(da - db) > 0.05) return (da - db) * (state.matrixSortDir === "desc" ? -1 : 1);
+        return (b.optimalScore ?? -1) - (a.optimalScore ?? -1);
+      }
+      if (sortKey === "optimal") {
+        const va = a.optimalScore ?? -1;
+        const vb = b.optimalScore ?? -1;
+        if (va !== vb) return (va - vb) * dir;
+        return (b.activeCount - a.activeCount);
+      }
+      if (sortKey === "catch") {
+        const va = a.bestOpenScore ?? -1;
+        const vb = b.bestOpenScore ?? -1;
+        if (va !== vb) return (va - vb) * dir;
+        return (b.optimalScore ?? -1) - (a.optimalScore ?? -1);
+      }
+      if (sortKey === "active") {
+        if (a.activeCount !== b.activeCount) return (a.activeCount - b.activeCount) * dir;
+        return (b.optimalScore ?? -1) - (a.optimalScore ?? -1);
+      }
+      // Sorting by an individual species column
+      const ca = a.cells[sortKey];
+      const cb = b.cells[sortKey];
+      const va = ca && ca.seasonStatus !== "closed" ? (ca.score ?? -1) : -2;
+      const vb = cb && cb.seasonStatus !== "closed" ? (cb.score ?? -1) : -2;
+      if (va !== vb) return (va - vb) * dir;
+      return (b.optimalScore ?? -1) - (a.optimalScore ?? -1);
+    });
+
+    // Update header badges
+    els.matrixTimeBadge.textContent = getActiveTimeLabel();
+    els.matrixCountBadge.textContent = tr.matrixSpotsCount(rows.length);
+
+    // Render Top Summary Banner
+    const locDistText =
+      bestLocationRow && bestLocationRow.distKm !== null && bestLocationRow.distKm > 0.2
+        ? `<span>· ${escapeHtml(estimateDrive(bestLocationRow.distKm).label)}</span>`
+        : "";
+    const catchDistText =
+      bestCatch && bestCatch.row.distKm !== null && bestCatch.row.distKm > 0.2
+        ? `<span>· ${escapeHtml(estimateDrive(bestCatch.row.distKm).label)}</span>`
+        : "";
+
+    const locCardHtml = bestLocationRow
+      ? `
+        <div class="rec-card rec-location">
+          <div class="rec-info">
+            <div class="rec-kicker">★ ${escapeHtml(tr.optLocationKicker)}</div>
+            <div class="rec-main">${escapeHtml(bestLocationRow.spot.name)}</div>
+            <div class="rec-sub">
+              <span>${escapeHtml(tr.activeOfTotal(bestLocationRow.activeCount, bestLocationRow.presentCount))}</span>
+              ${locDistText}
+            </div>
+          </div>
+          <div class="rec-actions">
+            <span class="mx-opt-badge ${getScoreClass(bestLocationRow.optimalScore)}">${bestLocationRow.optimalScore}</span>
+            <button type="button" class="rec-go-btn" data-mx-jump-spot="${escapeHtml(bestLocationRow.spot.id)}">${escapeHtml(tr.goToSpot)}</button>
+          </div>
+        </div>
+      `
+      : `<div class="rec-card"><div class="rec-info"><div class="rec-kicker">${escapeHtml(tr.optLocationKicker)}</div><div class="rec-main">—</div></div></div>`;
+
+    const catchCardHtml = bestCatch
+      ? `
+        <div class="rec-card rec-catch">
+          <div class="rec-info">
+            <div class="rec-kicker">⚡ ${escapeHtml(tr.optCatchKicker)}</div>
+            <div class="rec-main">${escapeHtml(getSpeciesDisplayName(profiles[bestCatch.speciesId], true))} · ${escapeHtml(bestCatch.spot.name)}</div>
+            <div class="rec-sub">
+              <span>${bestCatch.time ? `${bestCatch.time} Lisbon` : ""}</span>
+              ${catchDistText}
+            </div>
+          </div>
+          <div class="rec-actions">
+            <span class="mx-opt-badge ${getScoreClass(bestCatch.score)}">${bestCatch.score}</span>
+            <button
+              type="button"
+              class="rec-go-btn"
+              data-mx-jump-spot="${escapeHtml(bestCatch.spot.id)}"
+              data-mx-jump-species="${escapeHtml(bestCatch.speciesId)}"
+            >${escapeHtml(tr.goToSpot)}</button>
+          </div>
+        </div>
+      `
+      : `<div class="rec-card"><div class="rec-info"><div class="rec-kicker">${escapeHtml(tr.optCatchKicker)}</div><div class="rec-main">—</div></div></div>`;
+
+    els.matrixSummary.innerHTML = locCardHtml + catchCardHtml;
+
+    // Render Controls Bar
+    const refShortName = refSpotObj ? refSpotObj.name.split("(")[0].trim() : "";
+    const scopeBtns = [
+      { id: "all", label: tr.scopeAll },
+      { id: "near_me", label: `◎ ${tr.scopeNearMe}` },
+      ...(refSpotObj ? [{ id: "near_spot", label: tr.scopeNearSpot(refShortName) }] : []),
+    ]
+      .map(
+        (s) =>
+          `<button type="button" class="mx-pill ${state.matrixScope === s.id ? "active" : ""}" data-mx-scope="${s.id}">${escapeHtml(s.label)}</button>`
+      )
+      .join("");
+
+    const radiusGroupHtml =
+      state.matrixScope !== "all"
+        ? `
+          <div class="matrix-ctrl-group">
+            <span class="matrix-ctrl-label">${escapeHtml(tr.radiusLabel)}</span>
+            <div class="mx-pills">
+              ${[30, 50, 100, 0]
+                .map(
+                  (km) =>
+                    `<button type="button" class="mx-pill ${state.matrixRadiusKm === km ? "active" : ""}" data-mx-radius="${km}">${km === 0 ? escapeHtml(tr.radiusAll) : `${km} km`}</button>`
+                )
+                .join("")}
+            </div>
+          </div>
+        `
+        : "";
+
+    const waterBtns = [
+      { id: "all", label: tr.filterAll },
+      { id: "river", label: tr.filterRiver },
+      { id: "reservoir", label: tr.filterReservoir },
+      { id: "favorites", label: tr.filterFavs },
+    ]
+      .map(
+        (w) =>
+          `<button type="button" class="mx-pill ${state.waterFilter === w.id ? "active" : ""}" data-mx-water="${w.id}">${escapeHtml(w.label)}</button>`
+      )
+      .join("");
+
+    const catBtns = [
+      { id: "all", label: tr.filterAll },
+      { id: "predator", label: tr.predators },
+      { id: "non_predator", label: tr.nonPredators },
+    ]
+      .map(
+        (c) =>
+          `<button type="button" class="mx-pill ${state.matrixCategory === c.id ? "active" : ""}" data-mx-cat="${c.id}">${escapeHtml(c.label)}</button>`
+      )
+      .join("");
+
+    const sortBtns = [
+      { id: "optimal", label: tr.mxSortOptimal },
+      { id: "catch", label: tr.mxSortCatch },
+      { id: "active", label: tr.mxSortActive },
+      ...(refPoint ? [{ id: "distance", label: tr.mxSortDist }] : []),
+    ]
+      .map(
+        (s) =>
+          `<button type="button" class="mx-pill ${state.matrixSortKey === s.id ? "active" : ""}" data-mx-sort="${s.id}">${escapeHtml(s.label)}</button>`
+      )
+      .join("");
+
+    els.matrixControls.innerHTML = `
+      <div class="matrix-ctrl-group">
+        <span class="matrix-ctrl-label">${escapeHtml(tr.scopeLabel)}</span>
+        <div class="mx-pills">${scopeBtns}</div>
+      </div>
+      ${radiusGroupHtml}
+      <div class="matrix-ctrl-group">
+        <div class="mx-pills">${waterBtns}</div>
+      </div>
+      <div class="matrix-ctrl-group">
+        <span class="matrix-ctrl-label">${escapeHtml(tr.speciesCatLabel)}</span>
+        <div class="mx-pills">${catBtns}</div>
+      </div>
+      <div class="matrix-ctrl-group">
+        <span class="matrix-ctrl-label">${escapeHtml(tr.sortLabel)}</span>
+        <div class="mx-pills">${sortBtns}</div>
+      </div>
+    `;
+
+    // Render Cross-Table
+    if (rows.length === 0) {
+      els.matrixTableWrap.innerHTML = `<div class="matrix-empty">${escapeHtml(tr.mxEmpty)}</div>`;
+    } else {
+      const arrow = (key) =>
+        state.matrixSortKey === key
+          ? state.matrixSortDir === "asc"
+            ? " ▲"
+            : " ▼"
+          : "";
+
+      const speciesHeaders = visibleSpeciesIds
+        .map((id) => {
+          const shortName = getSpeciesDisplayName(profiles[id], true);
+          const isActive = state.matrixSortKey === id;
+          return `
+            <th>
+              <button type="button" class="th-sort-btn ${isActive ? "active" : ""}" data-mx-col-sort="${escapeHtml(id)}">
+                ${escapeHtml(shortName)}${arrow(id)}
+              </button>
+            </th>
+          `;
+        })
+        .join("");
+
+      const bodyRows = rows
+        .map((r) => {
+          const isTopLoc = bestLocationRow && r.spot.id === bestLocationRow.spot.id;
+          const isFav = state.favorites.has(r.spot.id);
+          const typeLabel = r.spot.type === "river" ? tr.river : tr.reservoir;
+          const distChip =
+            r.distKm !== null && r.distKm > 0.2
+              ? `<span class="lb-dist-chip">· ${escapeHtml(estimateDrive(r.distKm).shortKm)}</span>`
+              : "";
+
+          const speciesCells = visibleSpeciesIds
+            .map((spId) => {
+              const cell = r.cells[spId];
+              if (!cell || cell.score === null) {
+                return `<td><span class="mx-cell-na">—</span></td>`;
+              }
+              const cls = getScoreClass(cell.score);
+              const isBestCatchCell =
+                bestCatch &&
+                bestCatch.spot.id === r.spot.id &&
+                bestCatch.speciesId === spId;
+              const isClosed = cell.seasonStatus === "closed";
+              const isAdvisory = cell.seasonStatus === "advisory";
+              const dotHtml = isClosed
+                ? `<span class="mx-season-dot closed" title="${escapeHtml(tr.mxClosedTip)}"></span>`
+                : isAdvisory
+                  ? `<span class="mx-season-dot advisory" title="${escapeHtml(tr.mxAdvisoryTip)}"></span>`
+                  : "";
+              const cellTitle = `${getSpeciesDisplayName(profiles[spId], true)} @ ${r.spot.name}: ${cell.score}${cell.time ? ` (${cell.time})` : ""}${isClosed ? ` — ${tr.mxClosedTip}` : isAdvisory ? ` — ${tr.mxAdvisoryTip}` : ""}`;
+
+              return `
+                <td>
+                  <button
+                    type="button"
+                    class="mx-cell-btn ${isBestCatchCell ? "is-best-catch" : ""} ${isClosed ? "is-closed" : ""}"
+                    data-mx-jump-spot="${escapeHtml(r.spot.id)}"
+                    data-mx-jump-species="${escapeHtml(spId)}"
+                    title="${escapeHtml(cellTitle)}"
+                  >
+                    <span class="score-pill ${cls}">${cell.score}</span>
+                    ${dotHtml}
+                  </button>
+                </td>
+              `;
+            })
+            .join("");
+
+          return `
+            <tr class="${isTopLoc ? "mx-row-top" : ""}">
+              <td class="col-spot">
+                <button type="button" class="mx-spot-btn" data-mx-jump-spot="${escapeHtml(r.spot.id)}">
+                  <div class="mx-spot-name">
+                    <span>${escapeHtml(r.spot.name)}</span>
+                    ${isFav ? '<span class="lb-fav-star" aria-hidden="true">★</span>' : ""}
+                  </div>
+                  <div class="mx-spot-sub">
+                    <span>${escapeHtml(typeLabel)}</span>
+                    ${distChip}
+                  </div>
+                </button>
+              </td>
+              <td>
+                <span class="mx-opt-badge ${getScoreClass(r.optimalScore)}">${r.optimalScore !== null ? r.optimalScore : "—"}</span>
+              </td>
+              <td class="mx-active-col">${r.activeCount}/${r.presentCount}</td>
+              ${speciesCells}
+            </tr>
+          `;
+        })
+        .join("");
+
+      els.matrixTableWrap.innerHTML = `
+        <table class="matrix-table">
+          <thead>
+            <tr>
+              <th class="col-spot">${escapeHtml(tr.mxColSpot)}</th>
+              <th>
+                <button type="button" class="th-sort-btn ${state.matrixSortKey === "optimal" ? "active" : ""}" data-mx-col-sort="optimal">
+                  ${escapeHtml(tr.mxColOptimal)}${arrow("optimal")}
+                </button>
+              </th>
+              <th>
+                <button type="button" class="th-sort-btn ${state.matrixSortKey === "active" ? "active" : ""}" data-mx-col-sort="active">
+                  ${escapeHtml(tr.mxColActive)}${arrow("active")}
+                </button>
+              </th>
+              ${speciesHeaders}
+            </tr>
+          </thead>
+          <tbody>${bodyRows}</tbody>
+        </table>
+      `;
+    }
+
+    // Bind interactive matrix events
+    els.matrixControls.querySelectorAll("[data-mx-scope]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const scope = btn.dataset.mxScope;
+        if (scope === "near_me" && !state.userLocation) {
+          state.matrixScope = "near_me";
+          requestUserLocation(false);
+          return;
+        }
+        state.matrixScope = scope;
+        renderMatrix();
+      });
+    });
+
+    els.matrixControls.querySelectorAll("[data-mx-radius]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.matrixRadiusKm = parseInt(btn.dataset.mxRadius, 10);
+        renderMatrix();
+      });
+    });
+
+    els.matrixControls.querySelectorAll("[data-mx-water]").forEach((btn) => {
+      btn.addEventListener("click", () => setWaterFilter(btn.dataset.mxWater));
+    });
+
+    els.matrixControls.querySelectorAll("[data-mx-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.matrixCategory = btn.dataset.mxCat;
+        renderMatrix();
+      });
+    });
+
+    const applySortKey = (key) => {
+      if (state.matrixSortKey === key) {
+        state.matrixSortDir = state.matrixSortDir === "desc" ? "asc" : "desc";
+      } else {
+        state.matrixSortKey = key;
+        state.matrixSortDir = key === "distance" ? "asc" : "desc";
+      }
+      renderMatrix();
+    };
+
+    els.matrixControls.querySelectorAll("[data-mx-sort]").forEach((btn) => {
+      btn.addEventListener("click", () => applySortKey(btn.dataset.mxSort));
+    });
+
+    els.matrixTableWrap.querySelectorAll("[data-mx-col-sort]").forEach((btn) => {
+      btn.addEventListener("click", () => applySortKey(btn.dataset.mxColSort));
+    });
+
+    els.matrixModal.querySelectorAll("[data-mx-jump-spot]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const spotId = btn.dataset.mxJumpSpot;
+        const speciesId = btn.dataset.mxJumpSpecies || null;
+        closeMatrixModal();
+        selectSpot(spotId, speciesId);
+      });
+    });
+  }
+
   /* -------------------- Bootstrap -------------------- */
 
   function bindGlobalEvents() {
@@ -2248,6 +2893,17 @@
     els.leaderboardToggleBtn.addEventListener("click", () => toggleLeaderboard());
     els.closeLeaderboardBtn.addEventListener("click", () => toggleLeaderboard(false));
     els.leaderboardHandle.addEventListener("click", () => toggleLeaderboard(false));
+    if (els.matrixToggleBtn) {
+      els.matrixToggleBtn.addEventListener("click", () =>
+        state.matrixOpen ? closeMatrixModal() : openMatrixModal()
+      );
+    }
+    if (els.closeMatrixBtn) {
+      els.closeMatrixBtn.addEventListener("click", closeMatrixModal);
+    }
+    if (els.matrixBackdrop) {
+      els.matrixBackdrop.addEventListener("click", closeMatrixModal);
+    }
     if (els.nearMeBtn) {
       els.nearMeBtn.addEventListener("click", () => requestUserLocation(true));
     }
@@ -2263,6 +2919,7 @@
       renderMarkers();
       if (state.leaderboardOpen) renderLeaderboard();
       if (state.selectedSpotId) renderDetailPanel(state.selectedSpotId);
+      if (state.matrixOpen) renderMatrix();
     });
 
     els.hourSlider.addEventListener("input", (e) => {
@@ -2273,6 +2930,7 @@
       renderMarkers();
       if (state.leaderboardOpen) renderLeaderboard();
       if (state.selectedSpotId) renderDetailPanel(state.selectedSpotId);
+      if (state.matrixOpen) renderMatrix();
     });
 
     els.panelBackdrop.addEventListener("click", () => {
@@ -2282,7 +2940,8 @@
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        if (state.selectedSpotId) closeDetailPanel();
+        if (state.matrixOpen) closeMatrixModal();
+        else if (state.selectedSpotId) closeDetailPanel();
         else if (state.leaderboardOpen) toggleLeaderboard(false);
       }
     });

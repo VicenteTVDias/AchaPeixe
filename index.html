@@ -70,6 +70,11 @@
           <span id="leaderboard-btn-label">Top Spots</span>
         </button>
 
+        <button id="matrix-toggle-btn" class="dock-action-btn dock-matrix-btn" type="button" aria-expanded="false">
+          <span aria-hidden="true">⊞</span>
+          <span id="matrix-btn-label">Compare / Optimal</span>
+        </button>
+
         <div id="day-tabs" class="day-tabs" role="tablist" aria-label="Forecast day">
           <!-- Populated dynamically -->
         </div>
@@ -192,6 +197,37 @@
         <!-- Dynamically rendered on spot selection / species / day / hour change -->
       </div>
     </aside>
+
+    <!-- Species × Location Matrix & Optimal Trip Finder Modal -->
+    <div id="matrix-modal" class="matrix-modal" role="dialog" aria-modal="true" aria-labelledby="matrix-title" hidden>
+      <div id="matrix-backdrop" class="matrix-backdrop"></div>
+      <div class="matrix-dialog">
+        <div class="matrix-header">
+          <div class="matrix-title-group">
+            <div class="matrix-meta-row">
+              <span id="matrix-time-badge" class="type-badge">Now</span>
+              <span id="matrix-count-badge" class="matrix-count-badge">40 spots</span>
+            </div>
+            <h2 id="matrix-title" class="matrix-title">Species × Location Matrix</h2>
+          </div>
+          <button id="close-matrix-btn" class="close-btn" type="button" aria-label="Close comparison matrix">
+            ✕
+          </button>
+        </div>
+
+        <div id="matrix-summary" class="matrix-summary">
+          <!-- Optimal Location & Optimal Catch cards -->
+        </div>
+
+        <div id="matrix-controls" class="matrix-controls">
+          <!-- Scope, Radius, Water Filter, Species Category, Sort controls -->
+        </div>
+
+        <div id="matrix-table-wrap" class="matrix-table-wrap">
+          <!-- Sticky header + sticky first-column Spots × Species cross-table -->
+        </div>
+      </div>
+    </div>
 
     <!-- Loading / error overlay -->
     <div id="status-banner" class="status-banner" role="status" hidden></div>
